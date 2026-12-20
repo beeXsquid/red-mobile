@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07090d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RED">
+<link rel="manifest" href="manifest.json">
+<title>RED // Command Interface</title>
+<meta name="description" content="RED personal intelligence command interface — autonomous operations prototype">
+<style>
+:root{color-scheme:dark;--bg:#07090d;--panel:#0c1118;--panel2:#101923;--line:#253442;--line2:#3c5363;--red:#ff394f;--redsoft:#a91d31;--ice:#a7c5d2;--muted:#71818d;--white:#e8f0f3;--green:#72d5b0}
+*{box-sizing:border-box}html{background:var(--bg)}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 28%,#15202a 0%,#0a1017 34%,#07090d 75%);color:var(--white);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;padding:env(safe-area-inset-top) 12px calc(84px + env(safe-area-inset-bottom));overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;background-image:linear-gradient(rgba(126,170,190,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(126,170,190,.13) 1px,transparent 1px);background-size:28px 28px;mask-image:linear-gradient(to bottom,black,transparent 85%);z-index:-1}
+.shell{width:min(100%,1000px);margin:auto}.topbar{height:58px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #31414c;padding:0 3px}.identity{display:flex;align-items:center;gap:10px}.sigil{width:34px;height:34px;border:1px solid var(--red);display:grid;place-items:center;clip-path:polygon(18% 0,82% 0,100% 18%,100% 82%,82% 100%,18% 100%,0 82%,0 18%);color:#ff7380;font-weight:900;font-size:17px;text-shadow:0 0 12px var(--red);box-shadow:0 0 18px #ff394f22}.wordmark{font-size:18px;letter-spacing:.28em;font-weight:800}.submark{font-size:8px;color:#8da0ad;letter-spacing:.19em;margin-top:3px}.topright{text-align:right;font-size:8px;color:#94a5ae;line-height:1.7;letter-spacing:.12em}.online{color:var(--green)}.led{display:inline-block;width:6px;height:6px;background:var(--green);border-radius:50%;box-shadow:0 0 8px var(--green);margin-right:5px}
+.headerline{display:flex;justify-content:space-between;align-items:end;margin:18px 2px 12px}.eyebrow{font-size:8px;letter-spacing:.22em;color:#8ea1ad}.headline{font-size:17px;letter-spacing:.08em;font-weight:500;margin-top:5px}.clock{font-size:11px;color:#b6c6ce;text-align:right}.clock small{display:block;color:#6e818e;font-size:8px;margin-top:4px}
+.grid-main{display:grid;grid-template-columns:1fr;gap:10px}.panel{position:relative;background:linear-gradient(145deg,#101a24ed,#0a1119f2);border:1px solid var(--line);clip-path:polygon(0 0,calc(100% - 13px) 0,100% 13px,100% 100%,13px 100%,0 calc(100% - 13px));padding:12px;min-width:0}.panel:after{content:"";position:absolute;top:0;right:0;width:13px;height:13px;background:linear-gradient(135deg,transparent 48%,#425b68 50%,#425b68 56%,transparent 58%);pointer-events:none}.panel-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263744;padding-bottom:8px;margin-bottom:9px}.panel-title{font-size:9px;letter-spacing:.17em;color:#c1d1d8}.panel-code{font-size:8px;color:#718895}.hero{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}.hero .panel-head{width:100%;align-self:stretch}.core-stage{width:236px;height:220px;position:relative;display:grid;place-items:center;margin:2px auto 0}.core-stage:before{content:"";position:absolute;inset:19px 28px;border:1px dashed #52718166;border-radius:50%;transform:rotate(-22deg)}.core-stage:after{content:"";position:absolute;inset:35px 9px;border:1px solid #ff405333;border-radius:50%;transform:rotate(38deg)}
+.orbit{position:absolute;border-radius:50%;border:1px solid #e94a5c66;inset:10px 25px;animation:orbit 20s linear infinite}.orbit.o2{inset:25px 7px;border-color:#78a9bd55;border-style:dashed;animation:orbit 28s linear infinite reverse}.orbit.o3{inset:47px 44px;border:1px solid #ff4c5c88;box-shadow:0 0 25px #f32b4930,inset 0 0 22px #f32b4920;animation:orbit 13s linear infinite}.orbit i{position:absolute;width:5px;height:5px;border-radius:50%;background:#ff6877;box-shadow:0 0 9px #ff394f;top:12%;left:17%}.orbit.o2 i{background:#a6d5e2;top:76%;left:83%;box-shadow:0 0 9px #a6d5e2}
+.core{width:83px;height:83px;border-radius:50%;z-index:2;display:grid;place-items:center;position:relative;background:radial-gradient(circle at 50% 48%,#ff8290 0%,#b82c42 13%,#4b1727 43%,#0b131c 73%);border:1px solid #ff8995;box-shadow:0 0 18px #ff3b535c,0 0 55px #ff3b5327,inset 0 0 22px #ff9aa522}.core:before{content:"";position:absolute;inset:-7px;border:1px solid #fa536477;border-radius:50%;border-left-color:transparent;border-right-color:transparent;animation:orbit 4s linear infinite}.core:after{content:"";position:absolute;inset:12px;border:1px solid #ffabb455;border-radius:50%}.core span{font-family:Arial,sans-serif;font-size:25px;letter-spacing:.16em;color:#ffe4e7;text-shadow:0 0 14px #ff6c7b;margin-left:4px}
+.core-caption{text-align:center;margin-top:-1px}.core-state{font-size:9px;color:#ff7785;letter-spacing:.24em}.core-desc{font-size:8px;color:#8196a2;margin-top:6px;letter-spacing:.08em}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;margin-top:15px}.metric{border-top:1px solid #304654;padding-top:7px;text-align:center}.metric b{display:block;font-size:11px;color:#d8e7ed;font-weight:500}.metric small{font-size:7px;color:#738995;letter-spacing:.1em}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}.readout{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #1f303b;font-size:8px}.readout:last-child{border:0}.readout span:first-child{color:#8296a1}.readout b{color:#c7d8df;font-weight:500;text-align:right}.bar{height:3px;background:#23333e;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;width:72%;background:linear-gradient(90deg,#9c2539,#ff5668);box-shadow:0 0 8px #ff4357}
+.signal{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:8px;color:#a8bac2}.signal .bullet{width:5px;height:5px;border-radius:50%;background:#8bd5b7;box-shadow:0 0 7px #8bd5b7}.signal.warn .bullet{background:#ffb56a;box-shadow:0 0 7px #ffb56a}
+.action-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}.action{background:#111d27;border:1px solid #2c414f;color:#d7e3e8;text-align:left;padding:10px 9px;min-height:62px;font:inherit;cursor:pointer;position:relative}.action:active{background:#202a35}.action strong{display:block;font-size:9px;letter-spacing:.1em;font-weight:500}.action small{display:block;font-size:7px;color:#7f949f;margin-top:5px}.action em{position:absolute;right:8px;top:9px;color:#ff7180;font-style:normal;font-size:13px}
+.activity-row{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid #1e303a}.activity-row:last-child{border:0}
+.task-form{display:grid;grid-template-columns:1fr auto;gap:7px;margin:8px 0}.task-form input{min-width:0;background:#09121a;border:1px solid #344b59;color:var(--white);padding:11px;font:inherit;font-size:9px}.task-form button,.setting-select{background:#182630;border:1px solid #536977;color:#e6f0f4;padding:10px;font:inherit;font-size:8px;letter-spacing:.08em}.task-list{display:grid;gap:7px}.task-item{border:1px solid #263b48;background:#0b141d;padding:9px;display:flex;justify-content:space-between;gap:8px;align-items:center}.task-item b{font-size:8px;font-weight:500;display:block;overflow-wrap:anywhere}.task-item small{font-size:7px;color:#8195a0;display:block;margin-top:4px}.task-status{font-size:7px;color:#f0bd78;white-space:nowrap}.handover-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.handover-option{border:1px solid #304653;background:#0c1720;padding:9px;font-size:8px;color:#c7d8df}.handover-option label{display:flex;gap:7px;align-items:flex-start}.handover-option input{accent-color:#ff5367}.prototype-note{font-size:7px;color:#d6a76d;line-height:1.5;margin-top:8px}.activity-icon{width:22px;height:22px;border:1px solid #405360;color:#a9c4ce;display:grid;place-items:center;font-size:10px;flex:none}.activity-copy{min-width:0}.activity-copy b{font-size:8px;font-weight:500;display:block}.activity-copy small{font-size:7px;color:#758a96;display:block;margin-top:3px}
+.bottom{position:fixed;bottom:0;left:0;right:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,#07090df5 28%);backdrop-filter:blur(12px);z-index:5}.nav{max-width:1000px;margin:auto;display:flex;justify-content:space-around;background:#0c141ded;border:1px solid #314652;padding:8px 3px}.nav button{background:none;border:0;color:#738792;font:inherit;font-size:7px;letter-spacing:.08em;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:48px}.nav button span{font-size:15px;color:inherit}.nav button.active{color:#ff6878;text-shadow:0 0 10px #ff394f55}
+.toast{position:fixed;left:50%;bottom:83px;transform:translateX(-50%);padding:9px 12px;background:#17232c;border:1px solid #516574;color:#dbe8ed;font-size:9px;z-index:8;opacity:0;transition:opacity .2s;max-width:90%;text-align:center}.toast.show{opacity:1}
+@keyframes orbit{to{transform:rotate(360deg)}}
+@media(min-width:680px){body{padding-left:24px;padding-right:24px}.grid-main{grid-template-columns:1.1fr .9fr;align-items:stretch}.hero{grid-row:span 2;min-height:370px}.core-stage{transform:scale(1.16);margin:18px auto}.two-col{grid-template-columns:1fr 1fr}.action-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:360px){.core-stage{transform:scale(.88);margin:-8px auto}.headline{font-size:14px}.nav button{min-width:42px;font-size:6px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="topbar">
+ <div class="identity"><div class="sigil">R</div><div><div class="wordmark">RED</div><div class="submark">PERSONAL INTELLIGENCE SYSTEM</div></div></div>
+ <div class="topright"><span class="online"><i class="led"></i>LOCAL INTERFACE ACTIVE</span><br>BUILD 00.03 // MOBILE</div>
+</header>
+<div class="headerline"><div><div class="eyebrow">COMMAND ENVIRONMENT / MOBILE NODE</div><div class="headline">GOOD AFTERNOON, OPERATOR.</div></div><div class="clock" id="clock">--:--:--<small id="date">SYSTEM TIME</small></div></div>
+<main class="grid-main">
+<section class="panel hero">
+ <div class="panel-head"><span class="panel-title">01 / CENTRAL INTELLIGENCE CORE</span><span class="panel-code">CORE-01</span></div>
+ <div class="core-stage"><div class="orbit"><i></i></div><div class="orbit o2"><i></i></div><div class="orbit o3"></div><div class="core"><span>R</span></div></div>
+ <div class="core-caption"><div class="core-state">STANDBY // AWAITING INPUT</div><div class="core-desc">NEURAL INTERFACE NOT YET CONNECTED</div></div>
+ <div class="metrics"><div class="metric"><b>--</b><small>MODEL LINK</small></div><div class="metric"><b>LOCAL</b><small>NODE</small></div><div class="metric"><b>V0.3</b><small>BUILD</small></div></div>
+</section>
+<section class="panel">
+ <div class="panel-head"><span class="panel-title">02 / SYSTEM TELEMETRY</span><span class="panel-code">LIVE UI</span></div>
+ <div class="readout"><span>Interface status</span><b style="color:var(--green)">OPERATIONAL</b></div>
+ <div class="readout"><span>AI connection</span><b>OFFLINE / NOT SET</b></div>
+ <div class="readout"><span>Persistent memory</span><b>NOT CONFIGURED</b></div>
+ <div class="readout"><span>Agent permissions</span><b>0 ACTIVE</b></div>
+ <div style="margin-top:9px"><div class="readout"><span>Visual engine</span><b>ACTIVE</b></div><div class="bar"><i></i></div></div>
+</section>
+<section class="panel">
+ <div class="panel-head"><span class="panel-title">03 / OPERATIONAL STATUS</span><span class="panel-code">SUBSYSTEMS</span></div>
+ <div class="two-col">
+  <div><div class="signal"><i class="bullet"></i> UI RENDERER</div><div class="signal warn"><i class="bullet"></i> AI PROVIDER</div><div class="signal warn"><i class="bullet"></i> MEMORY STORE</div></div>
+  <div><div class="signal warn"><i class="bullet"></i> VOICE ENGINE</div><div class="signal warn"><i class="bullet"></i> TOOL BRIDGE</div><div class="signal warn"><i class="bullet"></i> WAKE PHRASE</div></div>
+ </div>
+</section>
+<section class="panel">
+ <div class="panel-head"><span class="panel-title">04 / QUICK DIRECTIVES</span><span class="panel-code">INTERFACE</span></div>
+ <div class="action-grid">
+  <button class="action" data-action="Intelligence"><em>⌁</em><strong>INTELLIGENCE</strong><small>Reasoning interface</small></button>
+  <button class="action" data-action="Memory"><em>◈</em><strong>MEMORY BANK</strong><small>Knowledge architecture</small></button>
+  <button class="action" data-action="Tasks"><em>▤</em><strong>MISSION CONTROL</strong><small>Tasks and objectives</small></button>
+  <button class="action" data-action="Systems"><em>⌘</em><strong>SYSTEMS</strong><small>Integrations and tools</small></button>
+ </div>
+</section>
+<section class="panel">
+ <div class="panel-head"><span class="panel-title">05 / EVENT LOG</span><span class="panel-code">SESSION 0001</span></div>
+ <div class="activity-row"><div class="activity-icon">✓</div><div class="activity-copy"><b>RED INTERFACE INITIALISED</b><small>Mobile command environment loaded</small></div></div>
+ <div class="activity-row"><div class="activity-icon">◇</div><div class="activity-copy"><b>AI PROVIDER PENDING</b><small>Connection will be configured in next phase</small></div></div>
+ <div class="activity-row"><div class="activity-icon">⌖</div><div class="activity-copy"><b>AGENT TOOLCHAIN PENDING</b><small>No external actions are enabled yet</small></div></div>
+</section>
+<section class="panel" id="mission-control">
+ <div class="panel-head"><span class="panel-title">06 / AUTONOMOUS OPERATIONS</span><span class="panel-code">TASK QUEUE</span></div>
+ <div class="eyebrow">NEW DIRECTIVE</div>
+ <form class="task-form" id="taskForm"><input id="taskInput" maxlength="180" placeholder="What should RED work on?" autocomplete="off" required><button type="submit">QUEUE</button></form>
+ <div class="eyebrow" style="margin:12px 0 7px">LOCAL TASK REGISTER</div>
+ <div class="task-list" id="taskList"><div class="activity-row"><div class="activity-icon">◇</div><div class="activity-copy"><b>NO TASKS REGISTERED</b><small>Enter a directive above to add it to this prototype queue.</small></div></div></div>
+ <div class="prototype-note">PROTOTYPE MODE: directives are saved on this device only. RED is not yet connected to an AI agent or background execution service.</div>
+</section>
+<section class="panel" id="handover">
+ <div class="panel-head"><span class="panel-title">07 / INTELLIGENT HANDOVER</span><span class="panel-code">DELIVERY POLICY</span></div>
+ <div class="eyebrow" style="margin-bottom:8px">WHEN A TASK FINISHES</div>
+ <div class="readout"><span>Completion alert</span><b>BRIEF NOTIFICATION</b></div>
+ <div class="readout"><span>Full briefing</span><b>WHEN AVAILABLE</b></div>
+ <div class="eyebrow" style="margin:13px 0 8px">PRIORITY INTERRUPTIONS</div>
+ <div class="handover-grid">
+  <div class="handover-option"><label><input type="checkbox" id="urgentToggle" checked> Urgent issues may alert immediately</label></div>
+  <div class="handover-option"><label><input type="checkbox" id="callToggle"> Allow voice-call handovers (future integration)</label></div>
+ </div>
+ <div class="prototype-note">Availability detection, push notifications and calls require future backend and iOS integrations. These controls currently save preferences locally only.</div>
+</section>
+</main>
+</div>
+<nav class="bottom"><div class="nav">
+<button class="active" data-tab="Overview"><span>⌖</span>OVERVIEW</button>
+<button data-tab="Intelligence"><span>◉</span>INTEL</button>
+<button data-tab="Memory"><span>◈</span>MEMORY</button>
+<button data-tab="Missions" onclick="document.getElementById('mission-control').scrollIntoView({behavior:'smooth'})"><span>▤</span>MISSIONS</button>
+<button data-tab="Systems"><span>⌘</span>SYSTEMS</button>
+</div></nav>
+<div class="toast" id="toast">Subsystem scheduled for a later development phase.</div>
+<script>
+const clock=document.getElementById('clock'),date=document.getElementById('date');
+function tick(){const d=new Date();clock.firstChild.textContent=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});date.textContent=d.toLocaleDateString([], {weekday:'short',day:'2-digit',month:'short',year:'numeric'}).toUpperCase()}
+tick();setInterval(tick,1000);
+const toast=document.getElementById('toast');let timer;
+function notify(name){toast.textContent=name+' subsystem is part of the next development phase.';toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),2100)}
+const TASK_KEY='red_v03_tasks';
+function loadTasks(){try{return JSON.parse(localStorage.getItem(TASK_KEY)||'[]')}catch(e){return []}}
+function saveTasks(items){localStorage.setItem(TASK_KEY,JSON.stringify(items))}
+function renderTasks(){const list=document.getElementById('taskList'),items=loadTasks();if(!items.length){list.innerHTML='<div class="activity-row"><div class="activity-icon">◇</div><div class="activity-copy"><b>NO TASKS REGISTERED</b><small>Enter a directive above to add it to this prototype queue.</small></div></div>';return}list.innerHTML='';items.slice().reverse().forEach(item=>{const row=document.createElement('div');row.className='task-item';const copy=document.createElement('div');const title=document.createElement('b');title.textContent=item.title;const meta=document.createElement('small');meta.textContent='Received '+item.time+' · Saved on this device';copy.append(title,meta);const status=document.createElement('span');status.className='task-status';status.textContent='QUEUED · DEMO';row.append(copy,status);list.append(row)})}
+document.getElementById('taskForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('taskInput'),value=input.value.trim();if(!value)return;const items=loadTasks();items.push({title:value,time:new Date().toLocaleString()});saveTasks(items);input.value='';renderTasks();toast.textContent='Directive saved to the local prototype queue — execution is not connected yet.';toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),3200)});
+const prefKey='red_v03_handover';function loadPrefs(){try{return JSON.parse(localStorage.getItem(prefKey)||'{}')}catch(e){return {}}}const prefs=loadPrefs();document.getElementById('urgentToggle').checked=prefs.urgent!==false;document.getElementById('callToggle').checked=!!prefs.calls;['urgentToggle','callToggle'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{const p={urgent:document.getElementById('urgentToggle').checked,calls:document.getElementById('callToggle').checked};localStorage.setItem(prefKey,JSON.stringify(p))}));renderTasks();
+document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>notify(b.dataset.action)));
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.tab!=='Overview')notify(b.dataset.tab)}));
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
