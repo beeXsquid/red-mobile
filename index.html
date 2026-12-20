@@ -181,9 +181,12 @@ function renderTasks(){const list=document.getElementById('taskList'),items=load
 document.getElementById('taskForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('taskInput'),value=input.value.trim();if(!value)return;const items=loadTasks();items.push({title:value,time:new Date().toLocaleString()});saveTasks(items);input.value='';renderTasks();toast.textContent='Directive saved to the local prototype queue — execution is not connected yet.';toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),3200)});
 const prefKey='red_v03_handover';function loadPrefs(){try{return JSON.parse(localStorage.getItem(prefKey)||'{}')}catch(e){return {}}}const prefs=loadPrefs();document.getElementById('urgentToggle').checked=prefs.urgent!==false;document.getElementById('callToggle').checked=!!prefs.calls;['urgentToggle','callToggle'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{const p={urgent:document.getElementById('urgentToggle').checked,calls:document.getElementById('callToggle').checked};localStorage.setItem(prefKey,JSON.stringify(p))}));renderTasks();
 document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>notify(b.dataset.action)));
+
+
 // RED LIVE INTELLIGENCE CONNECTION
 (() => {
   const RED_API = "https://red-brain.nabeeha-s.workers.dev";
+
   const chat = document.getElementById("red-chat");
   const form = document.getElementById("red-chat-form");
   const input = document.getElementById("red-chat-input");
@@ -192,7 +195,17 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
 
   if (!chat || !form || !input || !send || !status) return;
 
-  const conversation = [];
+  // IDENTIFY THIS RED INSTALLATION
+  let sessionId = localStorage.getItem("red_session_id");
+
+  if (!sessionId) {
+    sessionId = crypto.randomUUID
+      ? crypto.randomUUID()
+      : Date.now().toString(36) + "-" +
+        Math.random().toString(36).slice(2);
+
+    localStorage.setItem("red_session_id", sessionId);
+  }
 
   function addMessage(role, content) {
     const message = document.createElement("div");
@@ -202,35 +215,67 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     chat.scrollTop = chat.scrollHeight;
   }
 
+  // CHECK RED CONNECTION
   async function checkConnection() {
     try {
-      const response = await fetch(RED_API + "/", {
-        method: "GET"
-      });
+      const response = await fetch(RED_API + "/");
 
       if (!response.ok) throw new Error("Connection failed");
 
       const data = await response.json();
 
-      if (data.status !== "online") throw new Error("RED offline");
+      if (data.status !== "online") {
+        throw new Error("RED offline");
+      }
 
       status.textContent = "ONLINE";
+      return true;
+
     } catch (error) {
       status.textContent = "CONNECTION ERROR";
+      return false;
     }
   }
 
+  // RESTORE PREVIOUS CONVERSATIONS FROM D1
+  async function loadHistory() {
+    try {
+      const response = await fetch(
+        RED_API + "/history?sessionId=" +
+        encodeURIComponent(sessionId)
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not load memory");
+      }
+
+      if (Array.isArray(data.history) && data.history.length > 0) {
+        chat.innerHTML = "";
+
+        data.history.forEach((item) => {
+          addMessage(item.role, item.content);
+        });
+      }
+
+    } catch (error) {
+      addMessage(
+        "system",
+        "MEMORY RESTORE ERROR: " + error.message
+      );
+    }
+  }
+
+  // SEND DIRECTIVES TO RED
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const message = input.value.trim();
+
     if (!message || send.disabled) return;
 
     addMessage("user", message);
-    conversation.push({
-      role: "user",
-      content: message
-    });
 
     input.value = "";
     send.disabled = true;
@@ -244,7 +289,13 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          messages: conversation.slice(-20)
+          sessionId: sessionId,
+          messages: [
+            {
+              role: "user",
+              content: message
+            }
+          ]
         })
       });
 
@@ -254,17 +305,16 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
         throw new Error(data.error || "RED could not respond.");
       }
 
-      conversation.push({
-        role: "assistant",
-        content: data.reply
-      });
-
       addMessage("assistant", data.reply);
       status.textContent = "ONLINE";
 
     } catch (error) {
-      addMessage("system", "CONNECTION ERROR: " + error.message);
+      addMessage(
+        "system",
+        "CONNECTION ERROR: " + error.message
+      );
       status.textContent = "ERROR";
+
     } finally {
       send.disabled = false;
       send.textContent = "SEND";
@@ -272,8 +322,18 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     }
   });
 
-  checkConnection();
+  // INITIALISE RED
+  async function initialiseRED() {
+    const connected = await checkConnection();
+
+    if (connected) {
+      await loadHistory();
+    }
+  }
+
+  initialiseRED();
 })();
+
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.tab!=='Overview')notify(b.dataset.tab)}));async function loadRedIdentity(){
   const status = document.getElementById('red-identity-status');
   try {
