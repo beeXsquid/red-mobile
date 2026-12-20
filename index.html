@@ -37,7 +37,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
 <div class="shell">
 <header class="topbar">
  <div class="identity"><div class="sigil">R</div><div><div class="wordmark">RED</div><div class="submark">PERSONAL INTELLIGENCE SYSTEM</div></div></div>
- <div class="topright"><span class="online"><i class="led"></i>LOCAL INTERFACE ACTIVE</span><br>BUILD 00.03 // MOBILE</div>
+ <div class="topright"><span class="online"><i class="led"></i>LOCAL INTERFACE ACTIVE</span><br>BUILD 00.05 // MOBILE</div>
 </header>
 <div class="headerline"><div><div class="eyebrow">COMMAND ENVIRONMENT / MOBILE NODE</div><div class="headline">GOOD AFTERNOON, OPERATOR.</div></div><div class="clock" id="clock">--:--:--<small id="date">SYSTEM TIME</small></div></div>
 <main class="grid-main">
@@ -45,7 +45,22 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
  <div class="panel-head"><span class="panel-title">01 / CENTRAL INTELLIGENCE CORE</span><span class="panel-code">CORE-01</span></div>
  <div class="core-stage"><div class="orbit"><i></i></div><div class="orbit o2"><i></i></div><div class="orbit o3"></div><div class="core"><span>R</span></div></div>
  <div class="core-caption"><div class="core-state">STANDBY // AWAITING INPUT</div><div class="core-desc">NEURAL INTERFACE NOT YET CONNECTED</div></div>
- <div class="metrics"><div class="metric"><b>--</b><small>MODEL LINK</small></div><div class="metric"><b>LOCAL</b><small>NODE</small></div><div class="metric"><b>V0.3</b><small>BUILD</small></div></div>
+ <div class="metrics"><div class="metric"><b>--</b><small>MODEL LINK</small></div><div class="metric"><b>LOCAL</b><small>NODE</small></div><div class="metric"><b>V0.5</b><small>BUILD</small></div></div>
+</section><section class="panel" id="red-identity">
+  <div class="panel-head">
+    <span class="panel-title">02 / RED IDENTITY</span>
+    <span class="panel-code">AGENT PROFILE</span>
+  </div>
+  <div class="readout"><span>Designation</span><b id="red-name">RED</b></div>
+  <div class="readout"><span>Professional role</span><b id="red-role">LOADING</b></div>
+  <div class="readout"><span>Temperament</span><b id="red-temperament">LOADING</b></div>
+  <div class="readout"><span>Voice direction</span><b id="red-voice">LOADING</b></div>
+  <div class="signal warn" id="red-identity-status">
+    <i class="bullet"></i> PERSONALITY CONFIGURATION LOADING
+  </div>
+  <div class="prototype-note" id="red-presence">
+    Awaiting identity configuration.
+  </div>
 </section>
 <section class="panel">
  <div class="panel-head"><span class="panel-title">02 / SYSTEM TELEMETRY</span><span class="panel-code">LIVE UI</span></div>
@@ -120,7 +135,53 @@ function renderTasks(){const list=document.getElementById('taskList'),items=load
 document.getElementById('taskForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('taskInput'),value=input.value.trim();if(!value)return;const items=loadTasks();items.push({title:value,time:new Date().toLocaleString()});saveTasks(items);input.value='';renderTasks();toast.textContent='Directive saved to the local prototype queue — execution is not connected yet.';toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),3200)});
 const prefKey='red_v03_handover';function loadPrefs(){try{return JSON.parse(localStorage.getItem(prefKey)||'{}')}catch(e){return {}}}const prefs=loadPrefs();document.getElementById('urgentToggle').checked=prefs.urgent!==false;document.getElementById('callToggle').checked=!!prefs.calls;['urgentToggle','callToggle'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{const p={urgent:document.getElementById('urgentToggle').checked,calls:document.getElementById('callToggle').checked};localStorage.setItem(prefKey,JSON.stringify(p))}));renderTasks();
 document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>notify(b.dataset.action)));
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.tab!=='Overview')notify(b.dataset.tab)}));
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.tab!=='Overview')notify(b.dataset.tab)}));async function loadRedIdentity(){
+  const status = document.getElementById('red-identity-status');
+  try {
+    const response = await fetch('./red_personality.json');
+    if (!response.ok) throw new Error('Personality file unavailable');
+
+    const data = await response.json();
+
+    if (data.agent_name !== 'RED' || !data.identity || !data.voice_and_language) {
+      throw new Error('Invalid personality configuration');
+    }
+
+    document.getElementById('red-name').textContent = data.agent_name;
+    document.getElementById('red-role').textContent = data.role || 'Personal executive agent';
+
+    document.getElementById('red-temperament').textContent =
+      Array.isArray(data.identity.temperament)
+        ? data.identity.temperament.join(', ')
+        : 'Composed and authoritative';
+
+    document.getElementById('red-voice').textContent =
+      data.voice_and_language.accent_direction || 'Natural American accent';
+
+    document.getElementById('red-presence').textContent =
+      data.identity.presence || 'Identity configuration active.';
+
+    status.classList.remove('warn');
+    status.replaceChildren();
+
+    const bullet = document.createElement('i');
+    bullet.className = 'bullet';
+    status.append(bullet, document.createTextNode(' PERSONALITY CONFIGURATION LOADED'));
+
+  } catch (error) {
+    status.replaceChildren();
+
+    const bullet = document.createElement('i');
+    bullet.className = 'bullet';
+    status.append(bullet, document.createTextNode(' PERSONALITY CONFIGURATION UNAVAILABLE'));
+
+    status.classList.add('warn');
+    document.getElementById('red-presence').textContent =
+      'Unable to load RED personality configuration. Check red_personality.json.';
+  }
+}
+
+loadRedIdentity();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
