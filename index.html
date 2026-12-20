@@ -31,7 +31,19 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
 @keyframes orbit{to{transform:rotate(360deg)}}
 @media(min-width:680px){body{padding-left:24px;padding-right:24px}.grid-main{grid-template-columns:1.1fr .9fr;align-items:stretch}.hero{grid-row:span 2;min-height:370px}.core-stage{transform:scale(1.16);margin:18px auto}.two-col{grid-template-columns:1fr 1fr}.action-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:360px){.core-stage{transform:scale(.88);margin:-8px auto}.headline{font-size:14px}.nav button{min-width:42px;font-size:6px}}
-</style>
+/* RED INTELLIGENCE INTERFACE */
+.intelligence-panel{grid-column:1/-1}
+.red-chat{height:260px;overflow-y:auto;background:#080e14;border:1px solid #263b48;padding:10px;margin:9px 0;display:flex;flex-direction:column;gap:9px}
+.red-message{font-size:10px;line-height:1.65;padding:9px 11px;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere}
+.red-message.user{align-self:flex-end;background:#172630;border:1px solid #405866;color:#e5f0f4}
+.red-message.assistant{align-self:flex-start;background:#17121a;border:1px solid #71303d;color:#f1dfe3}
+.red-message.system{align-self:center;color:#8296a1;font-size:8px;text-align:center}
+.red-chat-form{display:grid;grid-template-columns:1fr auto;gap:7px}
+.red-chat-form textarea{min-width:0;resize:vertical;min-height:43px;max-height:110px;background:#09121a;border:1px solid #344b59;color:var(--white);padding:11px;font:inherit;font-size:10px}
+.red-chat-form button{background:#351923;border:1px solid #a94455;color:#ffe8eb;padding:10px 14px;font:inherit;font-size:9px;letter-spacing:.1em}
+.red-chat-form button:disabled{opacity:.5}
+.red-connection{font-size:8px;color:var(--green);margin-top:8px}
+@media(max-width:360px){.red-chat{height:220px}}</style>
 </head>
 <body>
 <div class="shell">
@@ -100,7 +112,41 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
  <div class="task-list" id="taskList"><div class="activity-row"><div class="activity-icon">◇</div><div class="activity-copy"><b>NO TASKS REGISTERED</b><small>Enter a directive above to add it to this prototype queue.</small></div></div></div>
  <div class="prototype-note">PROTOTYPE MODE: directives are saved on this device only. RED is not yet connected to an AI agent or background execution service.</div>
 </section>
-<section class="panel" id="handover">
+<section class="panel intelligence-panel" id="intelligence">
+  <div class="panel-head">
+    <span class="panel-title">07 / RED INTELLIGENCE</span>
+    <span class="panel-code">LIVE AI CONNECTION</span>
+  </div>
+
+  <div class="readout">
+    <span>Neural connection</span>
+    <b id="red-ai-status">CONNECTING...</b>
+  </div>
+
+  <div class="red-chat" id="red-chat">
+    <div class="red-message system">
+      RED BRAIN API INITIALISING
+    </div>
+    <div class="red-message assistant">
+      Good evening. RED is standing by. How may I assist?
+    </div>
+  </div>
+
+  <form class="red-chat-form" id="red-chat-form">
+    <textarea
+      id="red-chat-input"
+      placeholder="Issue a directive to RED..."
+      maxlength="12000"
+      required
+    ></textarea>
+    <button type="submit" id="red-send">SEND</button>
+  </form>
+
+  <div class="red-connection" id="red-connection">
+    RED BRAIN // CLOUDFLARE WORKERS AI
+  </div>
+</section>
+ <section class="panel" id="handover">
  <div class="panel-head"><span class="panel-title">07 / INTELLIGENT HANDOVER</span><span class="panel-code">DELIVERY POLICY</span></div>
  <div class="eyebrow" style="margin-bottom:8px">WHEN A TASK FINISHES</div>
  <div class="readout"><span>Completion alert</span><b>BRIEF NOTIFICATION</b></div>
@@ -135,7 +181,100 @@ function renderTasks(){const list=document.getElementById('taskList'),items=load
 document.getElementById('taskForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('taskInput'),value=input.value.trim();if(!value)return;const items=loadTasks();items.push({title:value,time:new Date().toLocaleString()});saveTasks(items);input.value='';renderTasks();toast.textContent='Directive saved to the local prototype queue — execution is not connected yet.';toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),3200)});
 const prefKey='red_v03_handover';function loadPrefs(){try{return JSON.parse(localStorage.getItem(prefKey)||'{}')}catch(e){return {}}}const prefs=loadPrefs();document.getElementById('urgentToggle').checked=prefs.urgent!==false;document.getElementById('callToggle').checked=!!prefs.calls;['urgentToggle','callToggle'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{const p={urgent:document.getElementById('urgentToggle').checked,calls:document.getElementById('callToggle').checked};localStorage.setItem(prefKey,JSON.stringify(p))}));renderTasks();
 document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>notify(b.dataset.action)));
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.tab!=='Overview')notify(b.dataset.tab)}));async function loadRedIdentity(){
+// RED LIVE INTELLIGENCE CONNECTION
+(() => {
+  const RED_API = "https://red-brain.nabeeha-s.workers.dev";
+  const chat = document.getElementById("red-chat");
+  const form = document.getElementById("red-chat-form");
+  const input = document.getElementById("red-chat-input");
+  const send = document.getElementById("red-send");
+  const status = document.getElementById("red-ai-status");
+
+  if (!chat || !form || !input || !send || !status) return;
+
+  const conversation = [];
+
+  function addMessage(role, content) {
+    const message = document.createElement("div");
+    message.className = `red-message ${role}`;
+    message.textContent = content;
+    chat.appendChild(message);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  async function checkConnection() {
+    try {
+      const response = await fetch(RED_API + "/", {
+        method: "GET"
+      });
+
+      if (!response.ok) throw new Error("Connection failed");
+
+      const data = await response.json();
+
+      if (data.status !== "online") throw new Error("RED offline");
+
+      status.textContent = "ONLINE";
+    } catch (error) {
+      status.textContent = "CONNECTION ERROR";
+    }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const message = input.value.trim();
+    if (!message || send.disabled) return;
+
+    addMessage("user", message);
+    conversation.push({
+      role: "user",
+      content: message
+    });
+
+    input.value = "";
+    send.disabled = true;
+    send.textContent = "WAIT...";
+    status.textContent = "THINKING...";
+
+    try {
+      const response = await fetch(RED_API + "/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          messages: conversation.slice(-20)
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.reply) {
+        throw new Error(data.error || "RED could not respond.");
+      }
+
+      conversation.push({
+        role: "assistant",
+        content: data.reply
+      });
+
+      addMessage("assistant", data.reply);
+      status.textContent = "ONLINE";
+
+    } catch (error) {
+      addMessage("system", "CONNECTION ERROR: " + error.message);
+      status.textContent = "ERROR";
+    } finally {
+      send.disabled = false;
+      send.textContent = "SEND";
+      input.focus();
+    }
+  });
+
+  checkConnection();
+})();
+ document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.tab!=='Overview')notify(b.dataset.tab)}));async function loadRedIdentity(){
   const status = document.getElementById('red-identity-status');
   try {
     const response = await fetch('./red_personality.json');
