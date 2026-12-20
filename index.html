@@ -214,6 +214,15 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     chat.appendChild(message);
     chat.scrollTop = chat.scrollHeight;
   }
+ 
+ function createStreamingMessage() {
+    const message = document.createElement("div");
+    message.className = "red-message assistant";
+    message.textContent = "";
+    chat.appendChild(message);
+    chat.scrollTop = chat.scrollHeight;
+    return message;
+  }
 
   // CHECK RED CONNECTION
   async function checkConnection() {
@@ -268,7 +277,7 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
   }
 
   // SEND DIRECTIVES TO RED
-  form.addEventListener("submit", async (event) => {
+    form.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const message = input.value.trim();
@@ -299,13 +308,51 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
         })
       });
 
-      const data = await response.json();
+      if (!response.ok) {
+        let errorMessage = "RED could not respond.";
 
-      if (!response.ok || !data.reply) {
-        throw new Error(data.error || "RED could not respond.");
+        try {
+          const data = await response.json();
+          errorMessage = data.error || errorMessage;
+        } catch (error) {}
+
+        throw new Error(errorMessage);
       }
 
-      addMessage("assistant", data.reply);
+      if (!response.body) {
+        throw new Error("Streaming is not supported by this browser.");
+      }
+
+      const assistantMessage = createStreamingMessage();
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      let fullReply = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+
+        fullReply += chunk;
+        assistantMessage.textContent += chunk;
+
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      const finalChunk = decoder.decode();
+
+if (finalChunk) {
+  fullReply += finalChunk;
+  assistantMessage.textContent += finalChunk;
+}
+
+      if (!fullReply.trim()) {
+        throw new Error("RED returned an empty response.");
+      }
+
       status.textContent = "ONLINE";
 
     } catch (error) {
