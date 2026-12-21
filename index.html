@@ -43,6 +43,16 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
 .red-chat-form button{background:#351923;border:1px solid #a94455;color:#ffe8eb;padding:10px 14px;font:inherit;font-size:9px;letter-spacing:.1em}
 .red-chat-form button:disabled{opacity:.5}
 .red-connection{font-size:8px;color:var(--green);margin-top:8px}
+.device-panel{border:1px solid #304653;background:#0b141d;padding:10px;margin:10px 0;font-size:9px}
+.device-panel-title{font-size:8px;letter-spacing:.14em;color:#a9c4ce;margin-bottom:8px}
+.device-row{display:grid;grid-template-columns:1fr auto;gap:7px;margin:7px 0}
+.device-panel input{min-width:0;width:100%;background:#09121a;border:1px solid #344b59;color:var(--white);padding:10px;font:inherit;font-size:9px}
+.device-panel button{background:#182630;border:1px solid #536977;color:#e6f0f4;padding:9px 11px;font:inherit;font-size:8px;letter-spacing:.08em}
+.device-panel button:disabled{opacity:.5}
+.device-note{font-size:8px;color:#8195a0;line-height:1.6;margin-top:7px}
+.device-status{font-size:8px;color:var(--green);margin:7px 0}
+.device-code{font-size:18px;letter-spacing:.2em;color:#ff8995;text-align:center;padding:10px;overflow-wrap:anywhere}
+
 @media(max-width:360px){.red-chat{height:220px}}</style>
 </head>
 <body>
@@ -145,6 +155,33 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
   <div class="red-connection" id="red-connection">
     RED BRAIN // CLOUDFLARE WORKERS AI
   </div>
+  <div class="device-panel" id="red-device-panel">
+    <div class="device-panel-title">DEVICE SECURITY / ACCOUNT PAIRING</div>
+    <div class="device-status" id="red-device-status">CHECKING DEVICE REGISTRATION...</div>
+    <div id="red-register-area">
+      <div class="device-note">FIRST-TIME LAPTOP SETUP. Enter the setup secret stored on your Windows laptop. It is sent securely to RED and is not saved in this page.</div>
+      <div class="device-row">
+        <input id="red-setup-secret" type="password" autocomplete="off" placeholder="Laptop setup secret">
+        <button type="button" id="red-register">REGISTER</button>
+      </div>
+    </div>
+    <div id="red-pair-area">
+      <div class="device-note">Already have RED on another device? Enter the one-time pairing code shown on your registered device.</div>
+      <div class="device-row">
+        <input id="red-pair-code" maxlength="12" autocomplete="one-time-code" placeholder="12-character pairing code">
+        <button type="button" id="red-pair-join">PAIR</button>
+      </div>
+    </div>
+    <div id="red-code-area" hidden>
+      <div class="device-note">Generate a temporary code to connect another device. It expires after five minutes and can only be used once.</div>
+      <div class="device-row">
+        <button type="button" id="red-generate-code">GENERATE PHONE CODE</button>
+      </div>
+      <div class="device-code" id="red-generated-code" hidden></div>
+      <div class="device-note" id="red-code-expiry"></div>
+    </div>
+    <div class="device-note">Keep this browser's site data intact: its private device token is stored locally on this device.</div>
+  </div>
 </section>
  <section class="panel" id="handover">
  <div class="panel-head"><span class="panel-title">07 / INTELLIGENT HANDOVER</span><span class="panel-code">DELIVERY POLICY</span></div>
@@ -183,28 +220,44 @@ const prefKey='red_v03_handover';function loadPrefs(){try{return JSON.parse(loca
 document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>notify(b.dataset.action)));
 
 
-// RED LIVE INTELLIGENCE CONNECTION
+// RED LIVE INTELLIGENCE CONNECTION + SECURE DEVICE PAIRING
 (() => {
   const RED_API = "https://red-brain.nabeeha-s.workers.dev";
-
   const chat = document.getElementById("red-chat");
   const form = document.getElementById("red-chat-form");
   const input = document.getElementById("red-chat-input");
   const send = document.getElementById("red-send");
   const status = document.getElementById("red-ai-status");
 
+  const deviceStatus = document.getElementById("red-device-status");
+  const registerArea = document.getElementById("red-register-area");
+  const pairArea = document.getElementById("red-pair-area");
+  const codeArea = document.getElementById("red-code-area");
+  const setupInput = document.getElementById("red-setup-secret");
+  const registerButton = document.getElementById("red-register");
+  const pairInput = document.getElementById("red-pair-code");
+  const pairButton = document.getElementById("red-pair-join");
+  const generateButton = document.getElementById("red-generate-code");
+  const generatedCode = document.getElementById("red-generated-code");
+  const codeExpiry = document.getElementById("red-code-expiry");
+
   if (!chat || !form || !input || !send || !status) return;
 
-  // IDENTIFY THIS RED INSTALLATION
+  // Keep the existing installation ID so the laptop's previous history is preserved.
   let sessionId = localStorage.getItem("red_session_id");
-
   if (!sessionId) {
     sessionId = crypto.randomUUID
       ? crypto.randomUUID()
-      : Date.now().toString(36) + "-" +
-        Math.random().toString(36).slice(2);
-
+      : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
     localStorage.setItem("red_session_id", sessionId);
+  }
+
+  const TOKEN_KEY = "red_device_token";
+  const getToken = () => localStorage.getItem(TOKEN_KEY);
+
+  function setDeviceStatus(message, isError = false) {
+    deviceStatus.textContent = message;
+    deviceStatus.style.color = isError ? "#ff8995" : "var(--green)";
   }
 
   function addMessage(role, content) {
@@ -214,8 +267,8 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     chat.appendChild(message);
     chat.scrollTop = chat.scrollHeight;
   }
- 
- function createStreamingMessage() {
+
+  function createStreamingMessage() {
     const message = document.createElement("div");
     message.className = "red-message assistant";
     message.textContent = "";
@@ -224,68 +277,164 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     return message;
   }
 
-  // CHECK RED CONNECTION
+  function updateDeviceControls() {
+    const registered = !!getToken();
+    registerArea.hidden = registered;
+    pairArea.hidden = registered;
+    codeArea.hidden = !registered;
+    setDeviceStatus(registered
+      ? "THIS DEVICE IS REGISTERED WITH RED."
+      : "THIS DEVICE NEEDS REGISTRATION OR PAIRING.");
+  }
+
   async function checkConnection() {
     try {
       const response = await fetch(RED_API + "/");
-
       if (!response.ok) throw new Error("Connection failed");
-
       const data = await response.json();
-
-      if (data.status !== "online") {
-        throw new Error("RED offline");
-      }
-
-      status.textContent = "ONLINE";
+      if (data.status !== "online") throw new Error("RED offline");
       return true;
-
     } catch (error) {
       status.textContent = "CONNECTION ERROR";
       return false;
     }
   }
 
-  // RESTORE PREVIOUS CONVERSATIONS FROM D1
   async function loadHistory() {
+    const token = getToken();
+    if (!token) {
+      status.textContent = "PAIR DEVICE";
+      return;
+    }
+
     try {
-      const response = await fetch(
-        RED_API + "/history?sessionId=" +
-        encodeURIComponent(sessionId)
-      );
-
+      const response = await fetch(RED_API + "/history", {
+        headers: { "Authorization": "Bearer " + token }
+      });
       const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load memory");
 
-      if (!response.ok) {
-        throw new Error(data.error || "Could not load memory");
-      }
-
-      if (Array.isArray(data.history) && data.history.length > 0) {
+      if (Array.isArray(data.history)) {
         chat.innerHTML = "";
-
-        data.history.forEach((item) => {
-          addMessage(item.role, item.content);
-        });
+        data.history.forEach(item => addMessage(item.role, item.content));
       }
-
+      status.textContent = "ONLINE";
     } catch (error) {
-      addMessage(
-        "system",
-        "MEMORY RESTORE ERROR: " + error.message
-      );
+      addMessage("system", "MEMORY RESTORE ERROR: " + error.message);
+      status.textContent = "AUTHENTICATION ERROR";
     }
   }
 
-  // SEND DIRECTIVES TO RED
-    form.addEventListener("submit", async (event) => {
+  registerButton.addEventListener("click", async () => {
+    const setupSecret = setupInput.value.trim();
+    if (!setupSecret) {
+      setDeviceStatus("ENTER THE LAPTOP SETUP SECRET FIRST.", true);
+      return;
+    }
+
+    registerButton.disabled = true;
+    registerButton.textContent = "REGISTERING...";
+    try {
+      const response = await fetch(RED_API + "/account/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-RED-Setup-Secret": setupSecret
+        },
+        body: JSON.stringify({ sessionId })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Registration failed");
+      if (!data.deviceToken) throw new Error("Registration returned no device token.");
+
+      localStorage.setItem(TOKEN_KEY, data.deviceToken);
+      setupInput.value = "";
+      updateDeviceControls();
+      setDeviceStatus("LAPTOP REGISTERED. PRIVATE DEVICE TOKEN SAVED.");
+      await loadHistory();
+    } catch (error) {
+      setDeviceStatus(error.message, true);
+    } finally {
+      registerButton.disabled = false;
+      registerButton.textContent = "REGISTER";
+    }
+  });
+
+  pairButton.addEventListener("click", async () => {
+    const code = pairInput.value.trim().toUpperCase().replace(/\s+/g, "");
+    if (!code) {
+      setDeviceStatus("ENTER THE PAIRING CODE FIRST.", true);
+      return;
+    }
+
+    pairButton.disabled = true;
+    pairButton.textContent = "PAIRING...";
+    try {
+      const response = await fetch(RED_API + "/pair/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Pairing failed");
+      if (!data.deviceToken) throw new Error("Pairing returned no device token.");
+
+      localStorage.setItem(TOKEN_KEY, data.deviceToken);
+      pairInput.value = "";
+      updateDeviceControls();
+      setDeviceStatus("PHONE PAIRED. PRIVATE DEVICE TOKEN SAVED.");
+      await loadHistory();
+    } catch (error) {
+      setDeviceStatus(error.message, true);
+    } finally {
+      pairButton.disabled = false;
+      pairButton.textContent = "PAIR";
+    }
+  });
+
+  generateButton.addEventListener("click", async () => {
+    const token = getToken();
+    if (!token) {
+      setDeviceStatus("REGISTER THIS DEVICE FIRST.", true);
+      return;
+    }
+
+    generateButton.disabled = true;
+    generateButton.textContent = "GENERATING...";
+    generatedCode.hidden = true;
+    codeExpiry.textContent = "";
+    try {
+      const response = await fetch(RED_API + "/pair/code", {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + token }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not generate code");
+
+      generatedCode.textContent = data.code;
+      generatedCode.hidden = false;
+      codeExpiry.textContent = "Expires in five minutes. Use this code on the other device.";
+      setDeviceStatus("ONE-TIME PAIRING CODE CREATED.");
+    } catch (error) {
+      setDeviceStatus(error.message, true);
+    } finally {
+      generateButton.disabled = false;
+      generateButton.textContent = "GENERATE PHONE CODE";
+    }
+  });
+
+  form.addEventListener("submit", async event => {
     event.preventDefault();
-
     const message = input.value.trim();
+    const token = getToken();
 
+    if (!token) {
+      setDeviceStatus("REGISTER OR PAIR THIS DEVICE BEFORE CHATTING.", true);
+      return;
+    }
     if (!message || send.disabled) return;
 
     addMessage("user", message);
-
     input.value = "";
     send.disabled = true;
     send.textContent = "WAIT...";
@@ -295,73 +444,49 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
       const response = await fetch(RED_API + "/chat", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
         },
         body: JSON.stringify({
-          sessionId: sessionId,
-          messages: [
-            {
-              role: "user",
-              content: message
-            }
-          ]
+          sessionId,
+          messages: [{ role: "user", content: message }]
         })
       });
 
       if (!response.ok) {
         let errorMessage = "RED could not respond.";
-
         try {
           const data = await response.json();
           errorMessage = data.error || errorMessage;
         } catch (error) {}
-
         throw new Error(errorMessage);
       }
-
-      if (!response.body) {
-        throw new Error("Streaming is not supported by this browser.");
-      }
+      if (!response.body) throw new Error("Streaming is not supported by this browser.");
 
       const assistantMessage = createStreamingMessage();
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
-
       let fullReply = "";
 
       while (true) {
         const { value, done } = await reader.read();
-
         if (done) break;
-
         const chunk = decoder.decode(value, { stream: true });
-
         fullReply += chunk;
         assistantMessage.textContent += chunk;
-
         chat.scrollTop = chat.scrollHeight;
       }
 
       const finalChunk = decoder.decode();
-
-if (finalChunk) {
-  fullReply += finalChunk;
-  assistantMessage.textContent += finalChunk;
-}
-
-      if (!fullReply.trim()) {
-        throw new Error("RED returned an empty response.");
+      if (finalChunk) {
+        fullReply += finalChunk;
+        assistantMessage.textContent += finalChunk;
       }
-
+      if (!fullReply.trim()) throw new Error("RED returned an empty response.");
       status.textContent = "ONLINE";
-
     } catch (error) {
-      addMessage(
-        "system",
-        "CONNECTION ERROR: " + error.message
-      );
+      addMessage("system", "CONNECTION ERROR: " + error.message);
       status.textContent = "ERROR";
-
     } finally {
       send.disabled = false;
       send.textContent = "SEND";
@@ -369,13 +494,12 @@ if (finalChunk) {
     }
   });
 
-  // INITIALISE RED
   async function initialiseRED() {
+    updateDeviceControls();
     const connected = await checkConnection();
-
-    if (connected) {
-      await loadHistory();
-    }
+    if (!connected) return;
+    if (getToken()) await loadHistory();
+    else status.textContent = "PAIR DEVICE";
   }
 
   initialiseRED();
