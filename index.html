@@ -53,6 +53,16 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
 .device-status{font-size:8px;color:var(--green);margin:7px 0}
 .device-code{font-size:18px;letter-spacing:.2em;color:#ff8995;text-align:center;padding:10px;overflow-wrap:anywhere}
 
+
+.red-voice-panel{border:1px solid #304653;background:#0b141d;padding:10px;margin:10px 0}
+.red-voice-head{font-size:8px;letter-spacing:.14em;color:#a9c4ce;margin-bottom:8px}
+.red-voice-row{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center;margin:7px 0}
+.red-voice-panel select{min-width:0;width:100%;background:#09121a;border:1px solid #344b59;color:var(--white);padding:10px;font:inherit;font-size:9px}
+.red-voice-panel button{background:#182630;border:1px solid #536977;color:#e6f0f4;padding:9px 11px;font:inherit;font-size:8px;letter-spacing:.08em}
+.red-voice-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:8px}
+.red-voice-actions button{min-width:0}
+.red-voice-status{font-size:8px;color:var(--green);line-height:1.6;margin-top:8px}
+
 @media(max-width:360px){.red-chat{height:220px}}</style>
 </head>
 <body>
@@ -154,6 +164,21 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
 
   <div class="red-connection" id="red-connection">
     RED BRAIN // CLOUDFLARE WORKERS AI
+  </div>
+  <div class="red-voice-panel" id="red-voice-panel">
+    <div class="red-voice-head">VOICE SYSTEM // SPEECH OUTPUT</div>
+    <div class="red-voice-row">
+      <select id="red-voice-select" aria-label="RED voice selection">
+        <option value="">Loading available voices...</option>
+      </select>
+    </div>
+    <div class="red-voice-actions">
+      <button type="button" id="red-voice-test">TEST VOICE</button>
+      <button type="button" id="red-voice-speak">SPEAK LAST</button>
+      <button type="button" id="red-voice-stop">STOP</button>
+    </div>
+    <div class="red-voice-status" id="red-voice-status">CHECKING BROWSER SPEECH SUPPORT...</div>
+    <div class="device-note">Initial voice prototype uses voices supplied by this device/browser. Voice availability and sound may differ between iPhone and Windows.</div>
   </div>
   <div class="device-panel" id="red-device-panel">
     <div class="device-panel-title">DEVICE SECURITY / ACCOUNT PAIRING</div>
@@ -257,6 +282,122 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
 
   const TOKEN_KEY = "red_device_token";
   const getToken = () => localStorage.getItem(TOKEN_KEY);
+
+  // RED VOICE FOUNDATION — browser-provided speech synthesis.
+  const voiceSelect = document.getElementById("red-voice-select");
+  const voiceStatus = document.getElementById("red-voice-status");
+  const voiceTestButton = document.getElementById("red-voice-test");
+  const voiceSpeakButton = document.getElementById("red-voice-speak");
+  const voiceStopButton = document.getElementById("red-voice-stop");
+  const VOICE_PREF_KEY = "red_voice_preferences";
+  const speechSupported = "speechSynthesis" in window &&
+    "SpeechSynthesisUtterance" in window;
+  let availableVoices = [];
+
+  function readVoicePreferences() {
+    try { return JSON.parse(localStorage.getItem(VOICE_PREF_KEY) || "{}"); }
+    catch (error) { return {}; }
+  }
+
+  function refreshVoiceList() {
+    if (!speechSupported || !voiceSelect) return;
+    availableVoices = window.speechSynthesis.getVoices();
+    const previous = readVoicePreferences().voiceName || voiceSelect.value;
+    voiceSelect.replaceChildren();
+
+    const systemOption = document.createElement("option");
+    systemOption.value = "";
+    systemOption.textContent = "SYSTEM DEFAULT";
+    voiceSelect.appendChild(systemOption);
+
+    availableVoices
+      .slice()
+      .sort((a, b) => {
+        const aUS = a.lang === "en-US" ? 0 : 1;
+        const bUS = b.lang === "en-US" ? 0 : 1;
+        return aUS - bUS || a.name.localeCompare(b.name);
+      })
+      .forEach(voice => {
+        const option = document.createElement("option");
+        option.value = voice.name;
+        option.textContent = voice.name + " — " + voice.lang;
+        voiceSelect.appendChild(option);
+      });
+
+    if (previous && availableVoices.some(voice => voice.name === previous)) {
+      voiceSelect.value = previous;
+    } else {
+      const americanVoice = availableVoices.find(voice => voice.lang === "en-US");
+      if (americanVoice) voiceSelect.value = americanVoice.name;
+    }
+
+    const selected = availableVoices.find(voice => voice.name === voiceSelect.value);
+    voiceStatus.textContent = availableVoices.length
+      ? "VOICE ENGINE READY · " + availableVoices.length + " DEVICE VOICES FOUND" +
+        (selected ? " · " + selected.lang : " · SYSTEM DEFAULT")
+      : "SPEECH OUTPUT AVAILABLE · WAITING FOR DEVICE VOICES";
+  }
+
+  function speakRED(text) {
+    if (!speechSupported) {
+      voiceStatus.textContent = "SPEECH SYNTHESIS IS NOT AVAILABLE IN THIS BROWSER.";
+      return;
+    }
+    const spokenText = String(text || "").trim();
+    if (!spokenText) {
+      voiceStatus.textContent = "NO RED RESPONSE TO SPEAK YET.";
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(spokenText);
+    const selectedVoice = availableVoices.find(voice => voice.name === voiceSelect.value);
+    if (selectedVoice) utterance.voice = selectedVoice;
+    utterance.lang = selectedVoice?.lang || "en-US";
+    utterance.rate = 0.94;
+    utterance.pitch = 0.90;
+    utterance.volume = 1;
+
+    utterance.onstart = () => {
+      voiceStatus.textContent = "RED VOICE ACTIVE · SPEAKING";
+    };
+    utterance.onend = () => {
+      voiceStatus.textContent = "RED VOICE READY · PLAYBACK COMPLETE";
+    };
+    utterance.onerror = event => {
+      voiceStatus.textContent = "VOICE PLAYBACK ERROR · " + (event.error || "UNKNOWN");
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  if (speechSupported) {
+    refreshVoiceList();
+    window.speechSynthesis.onvoiceschanged = refreshVoiceList;
+    voiceSelect.addEventListener("change", () => {
+      const prefs = readVoicePreferences();
+      prefs.voiceName = voiceSelect.value;
+      localStorage.setItem(VOICE_PREF_KEY, JSON.stringify(prefs));
+      const selected = availableVoices.find(voice => voice.name === voiceSelect.value);
+      voiceStatus.textContent = "VOICE SELECTED · " +
+        (selected ? selected.name + " · " + selected.lang : "SYSTEM DEFAULT");
+    });
+    voiceTestButton.addEventListener("click", () => {
+      speakRED("Good evening. I'm RED. Your systems are online. What would you like me to take care of?");
+    });
+    voiceSpeakButton.addEventListener("click", () => {
+      const replies = chat.querySelectorAll(".red-message.assistant");
+      const latestReply = replies.length ? replies[replies.length - 1].textContent : "";
+      speakRED(latestReply);
+    });
+    voiceStopButton.addEventListener("click", () => {
+      window.speechSynthesis.cancel();
+      voiceStatus.textContent = "RED VOICE STOPPED.";
+    });
+  } else {
+    voiceStatus.textContent = "THIS BROWSER DOES NOT SUPPORT SPEECH SYNTHESIS.";
+    [voiceSelect, voiceTestButton, voiceSpeakButton, voiceStopButton]
+      .forEach(control => { if (control) control.disabled = true; });
+  }
 
   function setDeviceStatus(message, isError = false) {
     deviceStatus.textContent = message;
