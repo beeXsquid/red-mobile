@@ -38,7 +38,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
 .red-message.user{align-self:flex-end;background:#172630;border:1px solid #405866;color:#e5f0f4}
 .red-message.assistant{align-self:flex-start;background:#17121a;border:1px solid #71303d;color:#f1dfe3}
 .red-message.system{align-self:center;color:#8296a1;font-size:8px;text-align:center}
-.red-chat-form{display:grid;grid-template-columns:1fr auto;gap:7px}
+.red-chat-form{display:grid;grid-template-columns:1fr auto auto;gap:7px}
 .red-chat-form textarea{min-width:0;resize:vertical;min-height:43px;max-height:110px;background:#09121a;border:1px solid #344b59;color:var(--white);padding:11px;font:inherit;font-size:10px}
 .red-chat-form button{background:#351923;border:1px solid #a94455;color:#ffe8eb;padding:10px 14px;font:inherit;font-size:9px;letter-spacing:.1em}
 .red-chat-form button:disabled{opacity:.5}
@@ -159,6 +159,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
       maxlength="12000"
       required
     ></textarea>
+    <button type="button" id="red-mic" aria-label="Start or stop voice input">MIC</button>
     <button type="submit" id="red-send">SEND</button>
   </form>
 
@@ -256,6 +257,7 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
   const form = document.getElementById("red-chat-form");
   const input = document.getElementById("red-chat-input");
   const send = document.getElementById("red-send");
+  const micButton = document.getElementById("red-mic");
   const status = document.getElementById("red-ai-status");
   let historyLoading = false;
   let sendingMessage = false;
@@ -301,6 +303,69 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
   let lastREDReply = "";
   let activeAudio = null;
   let activeAudioUrl = null;
+
+  // Push-to-talk speech input. Uses the browser speech recognition engine;
+  // it only listens after the user presses MIC.
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let micActive = false;
+  let recognisedSpeech = "";
+
+  if (SpeechRecognition && micButton) {
+    recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+
+    recognition.onresult = event => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) recognisedSpeech += transcript;
+        else interim += transcript;
+      }
+      input.value = (recognisedSpeech + " " + interim).trim();
+    };
+
+    recognition.onerror = event => {
+      status.textContent = "MICROPHONE ERROR · " + (event.error || "UNAVAILABLE").toUpperCase();
+    };
+
+    recognition.onend = () => {
+      micActive = false;
+      micButton.textContent = "MIC";
+      const message = recognisedSpeech.trim();
+      if (message) {
+        input.value = message;
+        status.textContent = "VOICE INPUT RECEIVED · SENDING TO RED...";
+        form.requestSubmit();
+      } else if (status.textContent === "LISTENING...") {
+        status.textContent = "ONLINE · NO SPEECH DETECTED";
+      }
+    };
+
+    micButton.addEventListener("click", () => {
+      if (micActive) {
+        recognition.stop();
+        return;
+      }
+      if (sendingMessage) return;
+      recognisedSpeech = "";
+      input.value = "";
+      try {
+        recognition.start();
+        micActive = true;
+        micButton.textContent = "STOP MIC";
+        status.textContent = "LISTENING...";
+      } catch (error) {
+        status.textContent = "MICROPHONE COULD NOT START · " + error.message;
+      }
+    });
+  } else if (micButton) {
+    micButton.addEventListener("click", () => {
+      status.textContent = "VOICE INPUT IS NOT SUPPORTED BY THIS BROWSER. TRY CHROME."; 
+    });
+  }
 
   function readVoicePreferences() {
     try { return JSON.parse(localStorage.getItem(VOICE_PREF_KEY) || "{}"); }
