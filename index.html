@@ -814,7 +814,8 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
       if (!fullReply.trim()) throw new Error("RED returned an empty response.");
       lastREDReply = fullReply.trim();
       status.textContent = "ONLINE";
-      if (callActive || autoSpeakToggle?.checked) speakRED(lastREDReply);
+      if (callActive) await speakRED(lastREDReply);
+      else if (autoSpeakToggle?.checked) speakRED(lastREDReply);
     } catch (error) {
       addMessage("system", "CONNECTION ERROR: " + error.message);
       status.textContent = "ERROR";
