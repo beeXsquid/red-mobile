@@ -228,6 +228,9 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
   const input = document.getElementById("red-chat-input");
   const send = document.getElementById("red-send");
   const status = document.getElementById("red-ai-status");
+  let historyLoading = false;
+  let sendingMessage = false;
+  let lastHistorySignature = "";
 
   const deviceStatus = document.getElementById("red-device-status");
   const registerArea = document.getElementById("red-register-area");
@@ -300,12 +303,14 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     }
   }
 
-  async function loadHistory() {
+  async function loadHistory(silent = false) {
     const token = getToken();
     if (!token) {
       status.textContent = "PAIR DEVICE";
       return;
     }
+    if (historyLoading) return;
+    historyLoading = true;
 
     try {
       const response = await fetch(RED_API + "/history", {
@@ -315,13 +320,28 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
       if (!response.ok) throw new Error(data.error || "Could not load memory");
 
       if (Array.isArray(data.history)) {
-        chat.innerHTML = "";
-        data.history.forEach(item => addMessage(item.role, item.content));
+        const signature = JSON.stringify(
+          data.history.map(item => [item.role, item.content])
+        );
+
+        if (signature !== lastHistorySignature) {
+          const previousScrollTop = chat.scrollTop;
+          const wasNearBottom =
+            chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
+
+          chat.replaceChildren();
+          data.history.forEach(item => addMessage(item.role, item.content));
+          lastHistorySignature = signature;
+
+          chat.scrollTop = wasNearBottom ? chat.scrollHeight : previousScrollTop;
+        }
       }
       status.textContent = "ONLINE";
     } catch (error) {
-      addMessage("system", "MEMORY RESTORE ERROR: " + error.message);
+      if (!silent) addMessage("system", "MEMORY RESTORE ERROR: " + error.message);
       status.textContent = "AUTHENTICATION ERROR";
+    } finally {
+      historyLoading = false;
     }
   }
 
@@ -434,6 +454,7 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     }
     if (!message || send.disabled) return;
 
+    sendingMessage = true;
     addMessage("user", message);
     input.value = "";
     send.disabled = true;
@@ -490,6 +511,8 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     } finally {
       send.disabled = false;
       send.textContent = "SEND";
+      sendingMessage = false;
+      await loadHistory(true);
       input.focus();
     }
   });
@@ -503,6 +526,18 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
   }
 
   initialiseRED();
+
+  // Refresh shared history in the background while this page is visible.
+  // A four-second interval avoids unnecessary requests while keeping devices current.
+  setInterval(() => {
+    if (
+      document.visibilityState === "visible" &&
+      !sendingMessage &&
+      getToken()
+    ) {
+      loadHistory(true);
+    }
+  }, 4000);
 })();
 
  document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.tab!=='Overview')notify(b.dataset.tab)}));async function loadRedIdentity(){
