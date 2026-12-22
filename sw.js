@@ -55,8 +55,6 @@ self.addEventListener('push', event => {
   const title = typeof data.title === 'string' ? data.title : 'RED';
   const options = {
     body: typeof data.body === 'string' ? data.body : 'You have an update.',
-    icon: './icon-192.png',
-    badge: './icon-192.png',
     data: { url: typeof data.url === 'string' ? data.url : './' },
     tag: typeof data.tag === 'string' ? data.tag : 'red-alert',
     renotify: true
