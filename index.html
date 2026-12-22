@@ -242,7 +242,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   <div class="handover-option"><label><input type="checkbox" id="callToggle"> Allow voice-call handovers (future integration)</label></div>
  </div>
  <div class="prototype-note">Availability detection, push notifications and calls require future backend and iOS integrations. These controls currently save preferences locally only.</div>
-</section></div><div class="page" id="page-systems"><div class="page-heading"><span class="eyebrow">CONFIGURATION & CONNECTIONS</span><h1>SYSTEMS</h1><p>Voice preferences, device security and connected services.</p></div><section class="panel"><div class="panel-head"><span class="panel-title">VOICE CONFIGURATION</span><span class="panel-code">PREFERENCES</span></div><div id="systems-voice-tools"></div></section><section class="panel"><div class="panel-head"><span class="panel-title">DEVICE SECURITY</span><span class="panel-code">PAIRING</span></div><div id="systems-device-tools"></div></section><section class="panel"><div class="panel-head"><span class="panel-title">CONNECTION STATUS</span><span class="panel-code">LIVE</span></div><div class="readout"><span>RED brain</span><b id="systems-ai-state">CHECKING</b></div><div class="readout"><span>Voice input</span><b>BROWSER SUPPORTED</b></div><div class="readout"><span>Voice output</span><b>CUSTOM / DEVICE FALLBACK</b></div></section></div></main>
+</section></div><div class="page" id="page-systems"><div class="page-heading"><span class="eyebrow">CONFIGURATION & CONNECTIONS</span><h1>SYSTEMS</h1><p>Voice preferences, device security and connected services.</p></div><section class="panel"><div class="panel-head"><span class="panel-title">VOICE CONFIGURATION</span><span class="panel-code">PREFERENCES</span></div><div id="systems-voice-tools"></div></section><section class="panel"><div class="panel-head"><span class="panel-title">DEVICE SECURITY</span><span class="panel-code">PAIRING</span></div><div id="systems-device-tools"></div></section><section class="panel"><div class="panel-head"><span class="panel-title">PROACTIVE COMMUNICATION</span><span class="panel-code">WEB PUSH</span></div><p class="page-copy">Allow RED to send alerts and updates to this device, including when the app is closed.</p><div class="device-row" style="margin-top:12px"><button type="button" id="red-push-enable">ENABLE &amp; TEST RED ALERTS</button></div><div class="device-status" id="red-push-status" role="status" aria-live="polite">NOT ENABLED</div><div class="device-note">On iPhone, open RED from its Home Screen icon and allow notifications when prompted. You can change permission later in iOS Settings.</div></section><section class="panel"><div class="panel-head"><span class="panel-title">CONNECTION STATUS</span><span class="panel-code">LIVE</span></div><div class="readout"><span>RED brain</span><b id="systems-ai-state">CHECKING</b></div><div class="readout"><span>Voice input</span><b>BROWSER SUPPORTED</b></div><div class="readout"><span>Voice output</span><b>CUSTOM / DEVICE FALLBACK</b></div></section></div></main>
 </div>
 <nav class="bottom" aria-label="Main navigation"><div class="nav"><button class="active" data-tab="overview"><span>⌖</span>HOME</button><button data-tab="call"><span>◉</span>CALL</button><button data-tab="chat"><span>▤</span>CHAT</button><button data-tab="memory"><span>◈</span>MEMORY</button><button data-tab="missions"><span>◆</span>MISSIONS</button><button data-tab="systems"><span>⌘</span>SYSTEMS</button></div></nav>
 <div class="toast" id="toast">Subsystem scheduled for a later development phase.</div>
@@ -314,6 +314,101 @@ const prefKey='red_v03_handover';function loadPrefs(){try{return JSON.parse(loca
 
   const TOKEN_KEY = "red_device_token";
   const getToken = () => localStorage.getItem(TOKEN_KEY);
+
+  // RED WEB PUSH — permission is requested only after the user taps the button.
+  const pushEnableButton = document.getElementById("red-push-enable");
+  const pushStatus = document.getElementById("red-push-status");
+
+  function setPushStatus(message, isError = false) {
+    if (!pushStatus) return;
+    pushStatus.textContent = message;
+    pushStatus.style.color = isError ? "#ff8995" : "var(--green)";
+  }
+
+  function decodeVapidKey(value) {
+    const padding = "=".repeat((4 - value.length % 4) % 4);
+    const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    return Uint8Array.from(raw, character => character.charCodeAt(0));
+  }
+
+  if (pushEnableButton && pushStatus) {
+    pushEnableButton.addEventListener("click", async () => {
+      const token = getToken();
+      if (!token) {
+        setPushStatus("PAIR THIS PHONE WITH RED BEFORE ENABLING ALERTS.", true);
+        return;
+      }
+
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        setPushStatus("WEB PUSH IS NOT AVAILABLE IN THIS BROWSER.", true);
+        return;
+      }
+
+      const isInstalled = window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
+      if (/iPhone|iPad|iPod/.test(navigator.userAgent) && !isInstalled) {
+        setPushStatus("OPEN RED FROM ITS HOME SCREEN ICON FIRST, THEN TRY AGAIN.", true);
+        return;
+      }
+
+      pushEnableButton.disabled = true;
+      pushEnableButton.textContent = "ENABLING...";
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          throw new Error(permission === "denied"
+            ? "NOTIFICATIONS ARE BLOCKED. ENABLE THEM IN IOS SETTINGS."
+            : "NOTIFICATION PERMISSION WAS NOT GRANTED.");
+        }
+
+        const registration = await navigator.serviceWorker.register("./sw.js");
+        await navigator.serviceWorker.ready;
+
+        const configResponse = await fetch(RED_API + "/push/config");
+        if (!configResponse.ok) throw new Error("RED PUSH CONFIGURATION IS UNAVAILABLE.");
+        const config = await configResponse.json();
+        if (!config.publicKey) throw new Error("RED PUSH KEY IS MISSING.");
+
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: decodeVapidKey(config.publicKey)
+          });
+        }
+
+        const saveResponse = await fetch(RED_API + "/push/subscribe", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+          },
+          body: JSON.stringify(subscription.toJSON())
+        });
+        const saveData = await saveResponse.json();
+        if (!saveResponse.ok) throw new Error(saveData.error || "COULD NOT REGISTER THIS DEVICE.");
+
+        setPushStatus("DEVICE REGISTERED. SENDING A TEST ALERT...");
+        const testResponse = await fetch(RED_API + "/push/test", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + token }
+        });
+        const testData = await testResponse.json();
+        if (!testResponse.ok) throw new Error(testData.error || "TEST ALERT COULD NOT BE SENT.");
+
+        setPushStatus("RED ALERTS ENABLED. TEST NOTIFICATION SENT — CHECK YOUR PHONE.");
+        pushEnableButton.textContent = "SEND TEST ALERT AGAIN";
+      } catch (error) {
+        setPushStatus(error.message || "COULD NOT ENABLE RED ALERTS.", true);
+        pushEnableButton.textContent = "RETRY RED ALERT SETUP";
+      } finally {
+        pushEnableButton.disabled = false;
+      }
+    });
+  }
+
+
 
   // RED VOICE — ElevenLabs primary voice with browser speech fallback.
   const voiceSelect = document.getElementById("red-voice-select");
