@@ -172,13 +172,17 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
         <option value="">Loading available voices...</option>
       </select>
     </div>
+    <div class="red-voice-row">
+      <label for="red-auto-speak">AUTOMATIC SPEECH</label>
+      <input type="checkbox" id="red-auto-speak">
+    </div>
     <div class="red-voice-actions">
       <button type="button" id="red-voice-test">TEST VOICE</button>
       <button type="button" id="red-voice-speak">SPEAK LAST</button>
       <button type="button" id="red-voice-stop">STOP</button>
     </div>
-    <div class="red-voice-status" id="red-voice-status">CHECKING BROWSER SPEECH SUPPORT...</div>
-    <div class="device-note">Initial voice prototype uses voices supplied by this device/browser. Voice availability and sound may differ between iPhone and Windows.</div>
+    <div class="red-voice-status" id="red-voice-status">RED VOICE READY · AUTOMATIC SPEECH OFF</div>
+    <div class="device-note">RED's custom voice uses ElevenLabs credits when played. Automatic speech is off until enabled. Browser speech is used only if the voice service is unavailable.</div>
   </div>
   <div class="device-panel" id="red-device-panel">
     <div class="device-panel-title">DEVICE SECURITY / ACCOUNT PAIRING</div>
@@ -283,20 +287,28 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
   const TOKEN_KEY = "red_device_token";
   const getToken = () => localStorage.getItem(TOKEN_KEY);
 
-  // RED VOICE FOUNDATION — browser-provided speech synthesis.
+  // RED VOICE — ElevenLabs primary voice with browser speech fallback.
   const voiceSelect = document.getElementById("red-voice-select");
   const voiceStatus = document.getElementById("red-voice-status");
   const voiceTestButton = document.getElementById("red-voice-test");
   const voiceSpeakButton = document.getElementById("red-voice-speak");
   const voiceStopButton = document.getElementById("red-voice-stop");
+  const autoSpeakToggle = document.getElementById("red-auto-speak");
   const VOICE_PREF_KEY = "red_voice_preferences";
   const speechSupported = "speechSynthesis" in window &&
     "SpeechSynthesisUtterance" in window;
   let availableVoices = [];
+  let lastREDReply = "";
+  let activeAudio = null;
+  let activeAudioUrl = null;
 
   function readVoicePreferences() {
     try { return JSON.parse(localStorage.getItem(VOICE_PREF_KEY) || "{}"); }
     catch (error) { return {}; }
+  }
+
+  function saveVoicePreferences(prefs) {
+    localStorage.setItem(VOICE_PREF_KEY, JSON.stringify(prefs));
   }
 
   function refreshVoiceList() {
@@ -304,99 +316,134 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     availableVoices = window.speechSynthesis.getVoices();
     const previous = readVoicePreferences().voiceName || voiceSelect.value;
     voiceSelect.replaceChildren();
-
     const systemOption = document.createElement("option");
     systemOption.value = "";
-    systemOption.textContent = "SYSTEM DEFAULT";
+    systemOption.textContent = "SYSTEM DEFAULT (FALLBACK)";
     voiceSelect.appendChild(systemOption);
-
-    availableVoices
-      .slice()
-      .sort((a, b) => {
-        const aUS = a.lang === "en-US" ? 0 : 1;
-        const bUS = b.lang === "en-US" ? 0 : 1;
-        return aUS - bUS || a.name.localeCompare(b.name);
-      })
+    availableVoices.slice().sort((a, b) => a.name.localeCompare(b.name))
       .forEach(voice => {
         const option = document.createElement("option");
         option.value = voice.name;
         option.textContent = voice.name + " — " + voice.lang;
         voiceSelect.appendChild(option);
       });
-
     if (previous && availableVoices.some(voice => voice.name === previous)) {
       voiceSelect.value = previous;
-    } else {
-      const americanVoice = availableVoices.find(voice => voice.lang === "en-US");
-      if (americanVoice) voiceSelect.value = americanVoice.name;
     }
-
-    const selected = availableVoices.find(voice => voice.name === voiceSelect.value);
-    voiceStatus.textContent = availableVoices.length
-      ? "VOICE ENGINE READY · " + availableVoices.length + " DEVICE VOICES FOUND" +
-        (selected ? " · " + selected.lang : " · SYSTEM DEFAULT")
-      : "SPEECH OUTPUT AVAILABLE · WAITING FOR DEVICE VOICES";
   }
 
-  function speakRED(text) {
-    if (!speechSupported) {
-      voiceStatus.textContent = "SPEECH SYNTHESIS IS NOT AVAILABLE IN THIS BROWSER.";
-      return;
+  function stopREDVoice() {
+    if (activeAudio) {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+      activeAudio = null;
     }
-    const spokenText = String(text || "").trim();
-    if (!spokenText) {
-      voiceStatus.textContent = "NO RED RESPONSE TO SPEAK YET.";
-      return;
+    if (activeAudioUrl) {
+      URL.revokeObjectURL(activeAudioUrl);
+      activeAudioUrl = null;
     }
+    if (speechSupported) window.speechSynthesis.cancel();
+  }
 
-    window.speechSynthesis.cancel();
+  function speakBrowserFallback(spokenText) {
+    if (!speechSupported) {
+      voiceStatus.textContent = "VOICE UNAVAILABLE · CHECK YOUR CONNECTION";
+      return;
+    }
     const utterance = new SpeechSynthesisUtterance(spokenText);
     const selectedVoice = availableVoices.find(voice => voice.name === voiceSelect.value);
     if (selectedVoice) utterance.voice = selectedVoice;
     utterance.lang = selectedVoice?.lang || "en-US";
     utterance.rate = 0.94;
     utterance.pitch = 0.90;
-    utterance.volume = 1;
-
-    utterance.onstart = () => {
-      voiceStatus.textContent = "RED VOICE ACTIVE · SPEAKING";
-    };
-    utterance.onend = () => {
-      voiceStatus.textContent = "RED VOICE READY · PLAYBACK COMPLETE";
-    };
-    utterance.onerror = event => {
-      voiceStatus.textContent = "VOICE PLAYBACK ERROR · " + (event.error || "UNKNOWN");
-    };
+    utterance.onstart = () => { voiceStatus.textContent = "RED VOICE ACTIVE · BROWSER FALLBACK"; };
+    utterance.onend = () => { voiceStatus.textContent = "RED VOICE READY · PLAYBACK COMPLETE"; };
+    utterance.onerror = event => { voiceStatus.textContent = "VOICE PLAYBACK ERROR · " + (event.error || "UNKNOWN"); };
     window.speechSynthesis.speak(utterance);
   }
 
-  if (speechSupported) {
-    refreshVoiceList();
-    window.speechSynthesis.onvoiceschanged = refreshVoiceList;
-    voiceSelect.addEventListener("change", () => {
-      const prefs = readVoicePreferences();
-      prefs.voiceName = voiceSelect.value;
-      localStorage.setItem(VOICE_PREF_KEY, JSON.stringify(prefs));
-      const selected = availableVoices.find(voice => voice.name === voiceSelect.value);
-      voiceStatus.textContent = "VOICE SELECTED · " +
-        (selected ? selected.name + " · " + selected.lang : "SYSTEM DEFAULT");
-    });
-    voiceTestButton.addEventListener("click", () => {
+  async function speakRED(text) {
+    const spokenText = String(text || "").trim();
+    if (!spokenText) {
+      voiceStatus.textContent = "NO RED RESPONSE TO SPEAK YET.";
+      return;
+    }
+    const token = getToken();
+    if (!token) {
+      voiceStatus.textContent = "PAIR THIS DEVICE BEFORE USING RED VOICE.";
+      return;
+    }
+
+    stopREDVoice();
+    voiceStatus.textContent = "CONNECTING TO RED VOICE...";
+    try {
+      const response = await fetch(RED_API + "/voice/speak", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ text: spokenText.slice(0, 3000) })
+      });
+      if (!response.ok) {
+        let detail = "";
+        try { detail = (await response.json()).error || ""; } catch (error) {}
+        throw new Error(detail || "Voice service returned " + response.status);
+      }
+      const audioBlob = await response.blob();
+      if (!audioBlob.size) throw new Error("Voice service returned empty audio.");
+      activeAudioUrl = URL.createObjectURL(audioBlob);
+      activeAudio = new Audio(activeAudioUrl);
+      activeAudio.onended = () => {
+        stopREDVoice();
+        voiceStatus.textContent = "RED VOICE READY · PLAYBACK COMPLETE";
+      };
+      activeAudio.onerror = () => {
+        stopREDVoice();
+        voiceStatus.textContent = "AUDIO PLAYBACK FAILED.";
+      };
+      await activeAudio.play();
+      voiceStatus.textContent = "RED VOICE ACTIVE · SPEAKING";
+    } catch (error) {
+      console.warn("RED ElevenLabs voice unavailable; using browser fallback.", error);
+      voiceStatus.textContent = "CUSTOM VOICE UNAVAILABLE · USING DEVICE VOICE";
+      speakBrowserFallback(spokenText);
+    }
+  }
+
+  if (voiceSelect && voiceStatus) {
+    if (autoSpeakToggle) {
+      autoSpeakToggle.checked = readVoicePreferences().autoSpeak === true;
+      autoSpeakToggle.addEventListener("change", () => {
+        const prefs = readVoicePreferences();
+        prefs.autoSpeak = autoSpeakToggle.checked;
+        saveVoicePreferences(prefs);
+        voiceStatus.textContent = autoSpeakToggle.checked
+          ? "AUTOMATIC SPEECH ON · ELEVENLABS CREDITS USED FOR PLAYBACK"
+          : "AUTOMATIC SPEECH OFF.";
+      });
+    }
+    if (speechSupported) {
+      refreshVoiceList();
+      window.speechSynthesis.onvoiceschanged = refreshVoiceList;
+      voiceSelect.addEventListener("change", () => {
+        const prefs = readVoicePreferences();
+        prefs.voiceName = voiceSelect.value;
+        saveVoicePreferences(prefs);
+      });
+    }
+    if (voiceTestButton) voiceTestButton.addEventListener("click", () => {
       speakRED("Good evening. I'm RED. Your systems are online. What would you like me to take care of?");
     });
-    voiceSpeakButton.addEventListener("click", () => {
+    if (voiceSpeakButton) voiceSpeakButton.addEventListener("click", () => {
       const replies = chat.querySelectorAll(".red-message.assistant");
-      const latestReply = replies.length ? replies[replies.length - 1].textContent : "";
+      const latestReply = replies.length ? replies[replies.length - 1].textContent : lastREDReply;
       speakRED(latestReply);
     });
-    voiceStopButton.addEventListener("click", () => {
-      window.speechSynthesis.cancel();
+    if (voiceStopButton) voiceStopButton.addEventListener("click", () => {
+      stopREDVoice();
       voiceStatus.textContent = "RED VOICE STOPPED.";
     });
-  } else {
-    voiceStatus.textContent = "THIS BROWSER DOES NOT SUPPORT SPEECH SYNTHESIS.";
-    [voiceSelect, voiceTestButton, voiceSpeakButton, voiceStopButton]
-      .forEach(control => { if (control) control.disabled = true; });
   }
 
   function setDeviceStatus(message, isError = false) {
@@ -645,7 +692,9 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
         assistantMessage.textContent += finalChunk;
       }
       if (!fullReply.trim()) throw new Error("RED returned an empty response.");
+      lastREDReply = fullReply.trim();
       status.textContent = "ONLINE";
+      if (autoSpeakToggle?.checked) speakRED(lastREDReply);
     } catch (error) {
       addMessage("system", "CONNECTION ERROR: " + error.message);
       status.textContent = "ERROR";
