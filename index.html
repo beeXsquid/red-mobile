@@ -65,7 +65,32 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
 .red-voice-actions button{min-width:0}
 .red-voice-status{font-size:8px;color:var(--green);line-height:1.6;margin-top:8px}
 
-@media(max-width:360px){.red-chat{height:220px}}</style>
+@media(max-width:360px){.red-chat{height:220px}}
+/* Responsive multi-page RED command interface */
+body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+.app-pages{width:min(100%,1120px);margin:18px auto 30px}.page{display:none;animation:pageIn .22s ease both}.page.active{display:block}
+.page-heading{margin:0 2px 15px;padding:8px 2px 13px;border-bottom:1px solid #263b48}.page-heading h1{font-size:clamp(19px,3vw,27px);letter-spacing:.16em;font-weight:500;margin:7px 0}.page-heading p,.page-copy{font-size:10px;color:#8da0ad;line-height:1.7;margin:0}
+.grid-main{display:grid;grid-template-columns:1fr;gap:12px}.panel{clip-path:none;border-radius:13px;padding:clamp(13px,2vw,19px);box-shadow:0 10px 35px #0003}.panel:after{display:none}
+.nav{border-radius:15px;padding:7px 5px;gap:2px;box-shadow:0 12px 35px #0007}.nav button{flex:1;min-width:0;min-height:46px;border-radius:9px;font-size:8px}.nav button span{font-size:17px}.bottom{padding-left:12px;padding-right:12px}
+.call-panel{max-width:760px;margin:0 auto 14px;text-align:center;padding:clamp(18px,4vw,34px)}.call-panel .panel-head{text-align:left}
+.call-visual{height:clamp(220px,34vw,300px);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.call-orbit{position:absolute;width:190px;height:190px;border:1px solid #ff536755;border-radius:50%;animation:orbit 18s linear infinite}.call-orbit:before{content:"";position:absolute;inset:17px;border:1px dashed #8ab8c555;border-radius:50%}.call-orbit.second{width:230px;height:150px;border-color:#8ab8c555;transform:rotate(48deg);animation-direction:reverse}
+.call-avatar{width:88px;height:88px;border-radius:50%;display:grid;place-items:center;z-index:2;font:700 30px Arial,sans-serif;letter-spacing:.18em;color:#ffe5e8;background:radial-gradient(circle at 50% 35%,#ff7d8b,#8d2338 43%,#111923 75%);border:1px solid #ff9aa5;box-shadow:0 0 25px #ff394f66,0 0 75px #ff394f30}
+.soundwave{height:45px;display:flex;align-items:center;justify-content:center;gap:3px;z-index:2;margin-top:18px}.soundwave i{display:block;width:3px;height:7px;border-radius:5px;background:#8eaab6;opacity:.65;transform:scaleY(.55)}
+.call-visual[data-state="listening"] .soundwave i{background:#7de0ba;animation:wave .72s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-31ms)}.call-visual[data-state="speaking"] .soundwave i{background:#ff7180;animation:wave .48s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-23ms)}
+.call-visual[data-state="listening"] .call-avatar{box-shadow:0 0 25px #39dca466,0 0 80px #39dca433}.call-visual[data-state="speaking"] .call-avatar{box-shadow:0 0 25px #ff394f88,0 0 90px #ff394f55;animation:pulse 1.2s ease-in-out infinite}
+.call-status{font-size:11px;letter-spacing:.2em;color:#f58a98;margin:4px 0 8px}.call-substatus{font-size:10px;color:#8296a1;line-height:1.7;max-width:430px;margin:0 auto 18px}.call-controls{display:flex;justify-content:center}
+#red-call{min-width:190px;min-height:52px;border-radius:9px;background:linear-gradient(135deg,#1b473c,#102b26);border:1px solid #5fc29d;color:#e0fff3;padding:14px 24px;font:inherit;font-size:11px;font-weight:700;letter-spacing:.18em;cursor:pointer;box-shadow:0 0 22px #4dd2a01c}
+#red-call.active{background:linear-gradient(135deg,#632637,#32131d);border-color:#ed7181;color:#fff0f2;box-shadow:0 0 24px #ff394f30}
+.call-footnote{font-size:8px;color:#718895;line-height:1.7;max-width:540px;margin:18px auto 0}.call-transcript{background:#080e14;border:1px solid #263b48;border-radius:9px;padding:12px;min-height:56px;max-height:160px;overflow:auto;white-space:pre-wrap;font-size:9px;line-height:1.7;color:#a9bac2}
+.secondary-action{margin-top:10px;background:#172630;border:1px solid #405866;color:#dce8ed;border-radius:8px;padding:10px 13px;font:inherit;font-size:9px}
+#red-chat{height:min(55vh,520px);min-height:270px;border-radius:10px}.red-chat-form textarea,.red-chat-form button{border-radius:8px}#red-send{min-width:74px}
+#red-voice-panel,#red-device-panel{margin:0;background:transparent;border:0;padding:0}#systems-voice-tools,#systems-device-tools{background:#0b141d;border:1px solid #263b48;border-radius:10px;padding:13px}
+#systems-device-tools .device-panel-title{display:none}#systems-device-tools .device-note{line-height:1.7}#systems-device-tools .device-row{grid-template-columns:minmax(0,1fr) auto}#systems-device-tools input{border-radius:7px}#systems-device-tools button,.red-voice-panel button{border-radius:7px}
+@keyframes wave{from{transform:scaleY(.45);opacity:.55}to{transform:scaleY(3.1);opacity:1}}@keyframes pulse{50%{transform:scale(1.055)}}@keyframes pageIn{from{opacity:.65;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(min-width:680px){body{padding:0 26px 34px}.bottom{position:sticky;top:0;bottom:auto;left:auto;right:auto;padding:12px 0 0;background:linear-gradient(180deg,#07090df5,#07090dce);z-index:20}.nav{max-width:1120px;justify-content:flex-start;border-radius:12px;padding:6px;backdrop-filter:blur(16px)}.nav button{flex:0 0 112px;min-height:42px;flex-direction:row;justify-content:center;font-size:9px;gap:9px}.app-pages{margin-top:22px}.grid-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.hero{grid-row:span 2;min-height:390px}.intelligence-panel{grid-column:1/-1}.page-heading{margin-bottom:18px}.call-panel{padding:30px 42px}}
+@media(max-width:420px){body{padding-left:10px;padding-right:10px}.nav button{font-size:7px;gap:3px}.nav button span{font-size:15px}.red-chat-form{grid-template-columns:minmax(0,1fr) auto}.red-chat-form textarea{grid-column:1/-1;grid-row:1}.red-chat-form button{min-height:42px}#red-send{min-width:70px}}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -74,8 +99,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
  <div class="topright"><span class="online"><i class="led"></i>LOCAL INTERFACE ACTIVE</span><br>BUILD 00.05 // MOBILE</div>
 </header>
 <div class="headerline"><div><div class="eyebrow">COMMAND ENVIRONMENT / MOBILE NODE</div><div class="headline">GOOD AFTERNOON, OPERATOR.</div></div><div class="clock" id="clock">--:--:--<small id="date">SYSTEM TIME</small></div></div>
-<main class="grid-main">
-<section class="panel hero">
+<main class="app-pages"><div class="page active" id="page-overview"><div class="page-heading"><span class="eyebrow">COMMAND ENVIRONMENT</span><h1>OVERVIEW</h1><p>Your RED system at a glance.</p></div><div class="grid-main"><section class="panel hero">
  <div class="panel-head"><span class="panel-title">01 / CENTRAL INTELLIGENCE CORE</span><span class="panel-code">CORE-01</span></div>
  <div class="core-stage"><div class="orbit"><i></i></div><div class="orbit o2"><i></i></div><div class="orbit o3"></div><div class="core"><span>R</span></div></div>
  <div class="core-caption"><div class="core-state">STANDBY // AWAITING INPUT</div><div class="core-desc">NEURAL INTERFACE NOT YET CONNECTED</div></div>
@@ -95,23 +119,20 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
   <div class="prototype-note" id="red-presence">
     Awaiting identity configuration.
   </div>
-</section>
-<section class="panel">
+</section><section class="panel">
  <div class="panel-head"><span class="panel-title">02 / SYSTEM TELEMETRY</span><span class="panel-code">LIVE UI</span></div>
  <div class="readout"><span>Interface status</span><b style="color:var(--green)">OPERATIONAL</b></div>
  <div class="readout"><span>AI connection</span><b>OFFLINE / NOT SET</b></div>
  <div class="readout"><span>Persistent memory</span><b>NOT CONFIGURED</b></div>
  <div class="readout"><span>Agent permissions</span><b>0 ACTIVE</b></div>
  <div style="margin-top:9px"><div class="readout"><span>Visual engine</span><b>ACTIVE</b></div><div class="bar"><i></i></div></div>
-</section>
-<section class="panel">
+</section><section class="panel">
  <div class="panel-head"><span class="panel-title">03 / OPERATIONAL STATUS</span><span class="panel-code">SUBSYSTEMS</span></div>
  <div class="two-col">
   <div><div class="signal"><i class="bullet"></i> UI RENDERER</div><div class="signal warn"><i class="bullet"></i> AI PROVIDER</div><div class="signal warn"><i class="bullet"></i> MEMORY STORE</div></div>
   <div><div class="signal warn"><i class="bullet"></i> VOICE ENGINE</div><div class="signal warn"><i class="bullet"></i> TOOL BRIDGE</div><div class="signal warn"><i class="bullet"></i> WAKE PHRASE</div></div>
  </div>
-</section>
-<section class="panel">
+</section><section class="panel">
  <div class="panel-head"><span class="panel-title">04 / QUICK DIRECTIVES</span><span class="panel-code">INTERFACE</span></div>
  <div class="action-grid">
   <button class="action" data-action="Intelligence"><em>⌁</em><strong>INTELLIGENCE</strong><small>Reasoning interface</small></button>
@@ -119,22 +140,12 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
   <button class="action" data-action="Tasks"><em>▤</em><strong>MISSION CONTROL</strong><small>Tasks and objectives</small></button>
   <button class="action" data-action="Systems"><em>⌘</em><strong>SYSTEMS</strong><small>Integrations and tools</small></button>
  </div>
-</section>
-<section class="panel">
+</section><section class="panel">
  <div class="panel-head"><span class="panel-title">05 / EVENT LOG</span><span class="panel-code">SESSION 0001</span></div>
  <div class="activity-row"><div class="activity-icon">✓</div><div class="activity-copy"><b>RED INTERFACE INITIALISED</b><small>Mobile command environment loaded</small></div></div>
  <div class="activity-row"><div class="activity-icon">◇</div><div class="activity-copy"><b>AI PROVIDER PENDING</b><small>Connection will be configured in next phase</small></div></div>
  <div class="activity-row"><div class="activity-icon">⌖</div><div class="activity-copy"><b>AGENT TOOLCHAIN PENDING</b><small>No external actions are enabled yet</small></div></div>
-</section>
-<section class="panel" id="mission-control">
- <div class="panel-head"><span class="panel-title">06 / AUTONOMOUS OPERATIONS</span><span class="panel-code">TASK QUEUE</span></div>
- <div class="eyebrow">NEW DIRECTIVE</div>
- <form class="task-form" id="taskForm"><input id="taskInput" maxlength="180" placeholder="What should RED work on?" autocomplete="off" required><button type="submit">QUEUE</button></form>
- <div class="eyebrow" style="margin:12px 0 7px">LOCAL TASK REGISTER</div>
- <div class="task-list" id="taskList"><div class="activity-row"><div class="activity-icon">◇</div><div class="activity-copy"><b>NO TASKS REGISTERED</b><small>Enter a directive above to add it to this prototype queue.</small></div></div></div>
- <div class="prototype-note">PROTOTYPE MODE: directives are saved on this device only. RED is not yet connected to an AI agent or background execution service.</div>
-</section>
-<section class="panel intelligence-panel" id="intelligence">
+</section></div></div><div class="page" id="page-call"><div class="page-heading"><span class="eyebrow">LIVE COMMUNICATION</span><h1>RED CALL</h1><p>Voice channel · Live turn-taking conversation</p></div><section class="panel call-panel" id="red-call-centre"><div class="panel-head"><span class="panel-title">VOICE CHANNEL</span><span class="panel-code" id="red-call-state">STANDBY</span></div><div class="call-visual" id="red-call-visual" data-state="idle"><div class="call-orbit"></div><div class="call-orbit second"></div><div class="call-avatar">R</div><div class="soundwave" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i><i style="--i:15"></i><i style="--i:16"></i><i style="--i:17"></i><i style="--i:18"></i><i style="--i:19"></i><i style="--i:20"></i><i style="--i:21"></i><i style="--i:22"></i><i style="--i:23"></i><i style="--i:24"></i><i style="--i:25"></i><i style="--i:26"></i><i style="--i:27"></i><i style="--i:28"></i><i style="--i:29"></i><i style="--i:30"></i></div></div><div class="call-status" id="red-call-caption">RED IS STANDING BY</div><div class="call-substatus" id="red-call-detail">Start a call when you're ready. RED will listen, respond aloud and listen again.</div><div class="call-controls"><button type="button" id="red-call" aria-label="Start or end a voice call with RED">CALL RED</button></div><div class="call-footnote">Microphone access is required. Voice recognition depends on browser support. RED's custom spoken replies use ElevenLabs credits; browser speech is the fallback.</div></section><section class="panel"><div class="panel-head"><span class="panel-title">CALL TRANSCRIPT</span><span class="panel-code">LIVE SESSION</span></div><div class="call-transcript" id="red-call-transcript">Your conversation will appear in the CHAT page.</div><button class="secondary-action" type="button" data-go="chat">OPEN CHAT TRANSCRIPT</button></section></div><div class="page" id="page-chat"><div class="page-heading"><span class="eyebrow">DIRECT COMMUNICATION</span><h1>CHAT WITH RED</h1><p>Text conversation and shared session history.</p></div><section class="panel intelligence-panel" id="intelligence">
   <div class="panel-head">
     <span class="panel-title">07 / RED INTELLIGENCE</span>
     <span class="panel-code">LIVE AI CONNECTION</span>
@@ -161,7 +172,6 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
       maxlength="12000"
       required
     ></textarea>
-    <button type="button" id="red-call" aria-label="Start or end a voice call with RED">CALL RED</button>
     <button type="submit" id="red-send">SEND</button>
   </form>
 
@@ -214,8 +224,14 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
     </div>
     <div class="device-note">Keep this browser's site data intact: its private device token is stored locally on this device.</div>
   </div>
-</section>
- <section class="panel" id="handover">
+</section></div><div class="page" id="page-memory"><div class="page-heading"><span class="eyebrow">PERSONAL KNOWLEDGE</span><h1>MEMORY</h1><p>RED's memory architecture.</p></div><section class="panel"><div class="panel-head"><span class="panel-title">MEMORY STATUS</span><span class="panel-code">IN DEVELOPMENT</span></div><div class="signal warn"><i class="bullet"></i> DEDICATED MEMORY CONTROLS NOT YET AVAILABLE</div><p class="page-copy">RED currently restores shared conversation history from its connected database. A dedicated, editable personal memory manager is a separate development milestone.</p></section></div><div class="page" id="page-missions"><div class="page-heading"><span class="eyebrow">AUTONOMOUS OPERATIONS</span><h1>MISSIONS</h1><p>Manage directives and delivery preferences.</p></div><section class="panel" id="mission-control">
+ <div class="panel-head"><span class="panel-title">06 / AUTONOMOUS OPERATIONS</span><span class="panel-code">TASK QUEUE</span></div>
+ <div class="eyebrow">NEW DIRECTIVE</div>
+ <form class="task-form" id="taskForm"><input id="taskInput" maxlength="180" placeholder="What should RED work on?" autocomplete="off" required><button type="submit">QUEUE</button></form>
+ <div class="eyebrow" style="margin:12px 0 7px">LOCAL TASK REGISTER</div>
+ <div class="task-list" id="taskList"><div class="activity-row"><div class="activity-icon">◇</div><div class="activity-copy"><b>NO TASKS REGISTERED</b><small>Enter a directive above to add it to this prototype queue.</small></div></div></div>
+ <div class="prototype-note">PROTOTYPE MODE: directives are saved on this device only. RED is not yet connected to an AI agent or background execution service.</div>
+</section><section class="panel" id="handover">
  <div class="panel-head"><span class="panel-title">07 / INTELLIGENT HANDOVER</span><span class="panel-code">DELIVERY POLICY</span></div>
  <div class="eyebrow" style="margin-bottom:8px">WHEN A TASK FINISHES</div>
  <div class="readout"><span>Completion alert</span><b>BRIEF NOTIFICATION</b></div>
@@ -226,17 +242,25 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;ba
   <div class="handover-option"><label><input type="checkbox" id="callToggle"> Allow voice-call handovers (future integration)</label></div>
  </div>
  <div class="prototype-note">Availability detection, push notifications and calls require future backend and iOS integrations. These controls currently save preferences locally only.</div>
-</section>
-</main>
+</section></div><div class="page" id="page-systems"><div class="page-heading"><span class="eyebrow">CONFIGURATION & CONNECTIONS</span><h1>SYSTEMS</h1><p>Voice preferences, device security and connected services.</p></div><section class="panel"><div class="panel-head"><span class="panel-title">VOICE CONFIGURATION</span><span class="panel-code">PREFERENCES</span></div><div id="systems-voice-tools"></div></section><section class="panel"><div class="panel-head"><span class="panel-title">DEVICE SECURITY</span><span class="panel-code">PAIRING</span></div><div id="systems-device-tools"></div></section><section class="panel"><div class="panel-head"><span class="panel-title">CONNECTION STATUS</span><span class="panel-code">LIVE</span></div><div class="readout"><span>RED brain</span><b id="systems-ai-state">CHECKING</b></div><div class="readout"><span>Voice input</span><b>BROWSER SUPPORTED</b></div><div class="readout"><span>Voice output</span><b>CUSTOM / DEVICE FALLBACK</b></div></section></div></main>
 </div>
-<nav class="bottom"><div class="nav">
-<button class="active" data-tab="Overview"><span>⌖</span>OVERVIEW</button>
-<button data-tab="Intelligence"><span>◉</span>INTEL</button>
-<button data-tab="Memory"><span>◈</span>MEMORY</button>
-<button data-tab="Missions" onclick="document.getElementById('mission-control').scrollIntoView({behavior:'smooth'})"><span>▤</span>MISSIONS</button>
-<button data-tab="Systems"><span>⌘</span>SYSTEMS</button>
-</div></nav>
+<nav class="bottom" aria-label="Main navigation"><div class="nav"><button class="active" data-tab="overview"><span>⌖</span>HOME</button><button data-tab="call"><span>◉</span>CALL</button><button data-tab="chat"><span>▤</span>CHAT</button><button data-tab="memory"><span>◈</span>MEMORY</button><button data-tab="missions"><span>◆</span>MISSIONS</button><button data-tab="systems"><span>⌘</span>SYSTEMS</button></div></nav>
 <div class="toast" id="toast">Subsystem scheduled for a later development phase.</div>
+<script>
+(function(){
+ const voice=document.getElementById('red-voice-panel'),device=document.getElementById('red-device-panel');
+ const vt=document.getElementById('systems-voice-tools'),dt=document.getElementById('systems-device-tools');
+ if(voice&&vt)vt.appendChild(voice);if(device&&dt)dt.appendChild(device);
+ const chat=document.getElementById('red-chat'),transcript=document.getElementById('red-call-transcript');
+ if(chat&&transcript){const obs=new MutationObserver(()=>{transcript.textContent=chat.innerText||'No messages yet.'});obs.observe(chat,{childList:true,subtree:true,characterData:true});transcript.textContent=chat.innerText||'No messages yet.'}
+ const tabs=[...document.querySelectorAll('[data-tab]')],pages=[...document.querySelectorAll('.page')];
+ function showPage(name){pages.forEach(p=>p.classList.toggle('active',p.id==='page-'+name));tabs.forEach(t=>t.classList.toggle('active',t.dataset.tab===name));window.scrollTo({top:0,behavior:'auto'});if(name==='systems'){const a=document.getElementById('red-ai-status'),b=document.getElementById('systems-ai-state');if(a&&b)b.textContent=a.textContent}}
+ tabs.forEach(t=>t.addEventListener('click',()=>showPage(t.dataset.tab)));
+ document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.go)));
+ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>showPage(({Intelligence:'chat',Memory:'memory',Tasks:'missions',Systems:'systems'})[b.dataset.action]||'overview')));
+ window.REDShowPage=showPage;
+})();
+</script>
 <script>
 const clock=document.getElementById('clock'),date=document.getElementById('date');
 function tick(){const d=new Date();clock.firstChild.textContent=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});date.textContent=d.toLocaleDateString([], {weekday:'short',day:'2-digit',month:'short',year:'numeric'}).toUpperCase()}
@@ -249,7 +273,7 @@ function saveTasks(items){localStorage.setItem(TASK_KEY,JSON.stringify(items))}
 function renderTasks(){const list=document.getElementById('taskList'),items=loadTasks();if(!items.length){list.innerHTML='<div class="activity-row"><div class="activity-icon">◇</div><div class="activity-copy"><b>NO TASKS REGISTERED</b><small>Enter a directive above to add it to this prototype queue.</small></div></div>';return}list.innerHTML='';items.slice().reverse().forEach(item=>{const row=document.createElement('div');row.className='task-item';const copy=document.createElement('div');const title=document.createElement('b');title.textContent=item.title;const meta=document.createElement('small');meta.textContent='Received '+item.time+' · Saved on this device';copy.append(title,meta);const status=document.createElement('span');status.className='task-status';status.textContent='QUEUED · DEMO';row.append(copy,status);list.append(row)})}
 document.getElementById('taskForm').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('taskInput'),value=input.value.trim();if(!value)return;const items=loadTasks();items.push({title:value,time:new Date().toLocaleString()});saveTasks(items);input.value='';renderTasks();toast.textContent='Directive saved to the local prototype queue — execution is not connected yet.';toast.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>toast.classList.remove('show'),3200)});
 const prefKey='red_v03_handover';function loadPrefs(){try{return JSON.parse(localStorage.getItem(prefKey)||'{}')}catch(e){return {}}}const prefs=loadPrefs();document.getElementById('urgentToggle').checked=prefs.urgent!==false;document.getElementById('callToggle').checked=!!prefs.calls;['urgentToggle','callToggle'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{const p={urgent:document.getElementById('urgentToggle').checked,calls:document.getElementById('callToggle').checked};localStorage.setItem(prefKey,JSON.stringify(p))}));renderTasks();
-document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>notify(b.dataset.action)));
+
 
 
 // RED LIVE INTELLIGENCE CONNECTION + SECURE DEVICE PAIRING
@@ -320,6 +344,11 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
     callButton.textContent = callActive ? "END CALL" : "CALL RED";
     callButton.classList.toggle("active", callActive);
     callButton.setAttribute("aria-pressed", String(callActive));
+    const visual=document.getElementById("red-call-visual"),caption=document.getElementById("red-call-caption"),detail=document.getElementById("red-call-detail"),state=document.getElementById("red-call-state");
+    if(visual)visual.dataset.state=callActive?(micActive?"listening":"active"):"idle";
+    if(caption)caption.textContent=callActive?(micActive?"RED IS LISTENING":"CALL CONNECTED"):"RED IS STANDING BY";
+    if(detail)detail.textContent=callActive?"Speak naturally. RED will respond aloud and then listen again.":"Start a call when you're ready. RED will listen, respond aloud and listen again.";
+    if(state)state.textContent=callActive?(micActive?"LISTENING":"CONNECTED"):"STANDBY";
   }
 
   function startCallListening() {
@@ -330,6 +359,7 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
       recognition.start();
       micActive = true;
       status.textContent = "RED CALL ACTIVE · LISTENING...";
+      updateCallButton();
       if (voiceStatus) voiceStatus.textContent = "RED CALL ACTIVE · LISTENING";
     } catch (error) {
       if (!restartingRecognition) {
@@ -524,6 +554,8 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
       };
       await activeAudio.play();
       voiceStatus.textContent = "RED VOICE ACTIVE · SPEAKING";
+      const visual=document.getElementById("red-call-visual"),caption=document.getElementById("red-call-caption"),state=document.getElementById("red-call-state");
+      if(visual&&callActive)visual.dataset.state="speaking";if(caption&&callActive)caption.textContent="RED IS SPEAKING";if(state&&callActive)state.textContent="SPEAKING";
     } catch (error) {
       console.warn("RED ElevenLabs voice unavailable; using browser fallback.", error);
       voiceStatus.textContent = "CUSTOM VOICE UNAVAILABLE · USING DEVICE VOICE";
@@ -814,6 +846,7 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
       if (!fullReply.trim()) throw new Error("RED returned an empty response.");
       lastREDReply = fullReply.trim();
       status.textContent = "ONLINE";
+      const systemState=document.getElementById("systems-ai-state");if(systemState)systemState.textContent="ONLINE";
       if (callActive) await speakRED(lastREDReply);
       else if (autoSpeakToggle?.checked) speakRED(lastREDReply);
     } catch (error) {
@@ -853,7 +886,7 @@ document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click'
   }, 4000);
 })();
 
- document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');if(b.dataset.tab!=='Overview')notify(b.dataset.tab)}));async function loadRedIdentity(){
+async function loadRedIdentity(){
   const status = document.getElementById('red-identity-status');
   try {
     const response = await fetch('./red_personality.json');
