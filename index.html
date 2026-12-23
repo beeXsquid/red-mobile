@@ -370,11 +370,31 @@ const prefKey='red_v03_handover';function loadPrefs(){try{return JSON.parse(loca
         const config = await configResponse.json();
         if (!config.publicKey) throw new Error("RED PUSH KEY IS MISSING.");
 
+        const expectedApplicationServerKey = decodeVapidKey(config.publicKey);
         let subscription = await registration.pushManager.getSubscription();
+
+        // A push subscription is tied to the VAPID public key used to create it.
+        // Replace it if RED's configured key has changed.
+        if (subscription) {
+          const existingKey = subscription.options.applicationServerKey;
+          const existingBytes = existingKey ? new Uint8Array(existingKey) : null;
+          const keyMatches = existingBytes &&
+            existingBytes.length === expectedApplicationServerKey.length &&
+            existingBytes.every((byte, index) => byte === expectedApplicationServerKey[index]);
+
+          if (!keyMatches) {
+            const unsubscribed = await subscription.unsubscribe();
+            if (!unsubscribed) {
+              throw new Error("COULD NOT REMOVE THE OLD ALERT SUBSCRIPTION. PLEASE TRY AGAIN.");
+            }
+            subscription = null;
+          }
+        }
+
         if (!subscription) {
           subscription = await registration.pushManager.subscribe({
             userVisibleOnly: true,
-            applicationServerKey: decodeVapidKey(config.publicKey)
+            applicationServerKey: expectedApplicationServerKey
           });
         }
 
