@@ -1,5 +1,4 @@
-
-const CACHE = 'red-shell-v05';
+const CACHE = 'red-shell-v06';
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -7,7 +6,8 @@ self.addEventListener('install', event => {
       .then(cache => cache.addAll([
         './',
         './index.html',
-        './manifest.json'
+        './manifest.json',
+        './red-notification.svg'
       ]))
       .then(() => self.skipWaiting())
   );
@@ -43,6 +43,24 @@ self.addEventListener('fetch', event => {
   }
 });
 
+// RED COMMUNICATIONS — one visual identity, three notification intents.
+const RED_NOTIFICATION_PROFILES = {
+  status: {
+    label: 'STATUS',
+    tag: 'red-status',
+    renotify: false
+  },
+  message: {
+    label: 'MESSAGE',
+    tag: 'red-message',
+    renotify: true
+  },
+  action: {
+    label: 'ACTION REQUIRED',
+    tag: 'red-action',
+    renotify: true
+  }
+};
 
 self.addEventListener('push', event => {
   let data = {};
@@ -52,12 +70,28 @@ self.addEventListener('push', event => {
     data = { body: event.data ? event.data.text() : '' };
   }
 
-  const title = typeof data.title === 'string' ? data.title : 'RED';
+  const requestedType = typeof data.type === 'string' ? data.type.toLowerCase() : 'status';
+  const type = Object.prototype.hasOwnProperty.call(RED_NOTIFICATION_PROFILES, requestedType)
+    ? requestedType
+    : 'status';
+  const profile = RED_NOTIFICATION_PROFILES[type];
+
+  const suppliedTitle = typeof data.title === 'string' ? data.title.trim() : '';
+  const title = suppliedTitle && suppliedTitle !== 'RED'
+    ? suppliedTitle
+    : 'RED // ' + profile.label;
+
   const options = {
     body: typeof data.body === 'string' ? data.body : 'You have an update.',
-    data: { url: typeof data.url === 'string' ? data.url : './' },
-    tag: typeof data.tag === 'string' ? data.tag : 'red-alert',
-    renotify: true
+    icon: './red-notification.svg',
+    badge: './red-notification.svg',
+    tag: typeof data.tag === 'string' ? data.tag : profile.tag,
+    renotify: profile.renotify,
+    data: {
+      url: typeof data.url === 'string' ? data.url : './',
+      type,
+      reminderId: typeof data.reminderId === 'string' ? data.reminderId : null
+    }
   };
 
   event.waitUntil(self.registration.showNotification(title, options));
@@ -65,12 +99,20 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const target = new URL(
-    event.notification.data && event.notification.data.url
-      ? event.notification.data.url
-      : './',
-    self.location.origin
-  ).href;
+
+  const requestedUrl = event.notification.data && event.notification.data.url
+    ? event.notification.data.url
+    : './';
+
+  let target;
+  try {
+    const parsed = new URL(requestedUrl, self.location.origin);
+    target = parsed.origin === self.location.origin
+      ? parsed.href
+      : new URL('./', self.location.origin).href;
+  } catch (error) {
+    target = new URL('./', self.location.origin).href;
+  }
 
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({
