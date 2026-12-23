@@ -1,4 +1,4 @@
-const CACHE = 'red-shell-v06';
+const CACHE = 'red-shell-v07';
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -7,7 +7,8 @@ self.addEventListener('install', event => {
         './',
         './index.html',
         './manifest.json',
-        './red-notification.svg'
+        './red-notification.svg',
+        './communications.js'
       ]))
       .then(() => self.skipWaiting())
   );
@@ -17,9 +18,7 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys
-          .filter(key => key !== CACHE)
-          .map(key => caches.delete(key))
+        keys.filter(key => key !== CACHE).map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
@@ -27,15 +26,12 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request)
         .then(response => {
           const copy = response.clone();
-          caches.open(CACHE).then(cache =>
-            cache.put('./index.html', copy)
-          );
+          caches.open(CACHE).then(cache => cache.put('./index.html', copy));
           return response;
         })
         .catch(() => caches.match('./index.html'))
@@ -43,22 +39,28 @@ self.addEventListener('fetch', event => {
   }
 });
 
-// RED COMMUNICATIONS — one visual identity, three notification intents.
+// RED COMMUNICATIONS — status, message and action notification profiles.
 const RED_NOTIFICATION_PROFILES = {
   status: {
     label: 'STATUS',
     tag: 'red-status',
-    renotify: false
+    renotify: false,
+    actions: []
   },
   message: {
     label: 'MESSAGE',
     tag: 'red-message',
-    renotify: true
+    renotify: true,
+    actions: [{ action: 'reply', title: 'REPLY' }]
   },
   action: {
     label: 'ACTION REQUIRED',
     tag: 'red-action',
-    renotify: true
+    renotify: true,
+    actions: [
+      { action: 'done', title: '✓ DONE' },
+      { action: 'snooze', title: 'SNOOZE 10M' }
+    ]
   }
 };
 
@@ -75,7 +77,6 @@ self.addEventListener('push', event => {
     ? requestedType
     : 'status';
   const profile = RED_NOTIFICATION_PROFILES[type];
-
   const suppliedTitle = typeof data.title === 'string' ? data.title.trim() : '';
   const title = suppliedTitle && suppliedTitle !== 'RED'
     ? suppliedTitle
@@ -86,7 +87,7 @@ self.addEventListener('push', event => {
     icon: './red-notification.svg',
     badge: './red-notification.svg',
     tag: typeof data.tag === 'string' ? data.tag : profile.tag,
-    renotify: profile.renotify,
+    renotify: typeof data.renotify === 'boolean' ? data.renotify : profile.renotify,
     data: {
       url: typeof data.url === 'string' ? data.url : './',
       type,
@@ -94,24 +95,40 @@ self.addEventListener('push', event => {
     }
   };
 
+  // Some platforms, notably iOS web apps, do not expose notification action
+  // buttons. The notification click fallback opens RED's matching action UI.
+  if (profile.actions.length) options.actions = profile.actions;
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-
-  const requestedUrl = event.notification.data && event.notification.data.url
-    ? event.notification.data.url
-    : './';
-
+  const data = event.notification.data || {};
+  const type = data.type || 'status';
+  const requestedUrl = data.url || './';
   let target;
+
   try {
     const parsed = new URL(requestedUrl, self.location.origin);
     target = parsed.origin === self.location.origin
-      ? parsed.href
-      : new URL('./', self.location.origin).href;
+      ? parsed
+      : new URL('./', self.location.origin);
   } catch (error) {
-    target = new URL('./', self.location.origin).href;
+    target = new URL('./', self.location.origin);
+  }
+
+  if (event.action === 'done' && data.reminderId) {
+    target.searchParams.set('redAction', 'done');
+    target.searchParams.set('reminderId', data.reminderId);
+  } else if (event.action === 'snooze' && data.reminderId) {
+    target.searchParams.set('redAction', 'snooze');
+    target.searchParams.set('reminderId', data.reminderId);
+    target.searchParams.set('minutes', '10');
+  } else if (type === 'message' || event.action === 'reply') {
+    target.searchParams.set('redOpen', 'message');
+  } else if (type === 'action') {
+    target.searchParams.set('redOpen', 'action');
+    if (data.reminderId) target.searchParams.set('reminderId', data.reminderId);
   }
 
   event.waitUntil((async () => {
@@ -121,10 +138,10 @@ self.addEventListener('notificationclick', event => {
     });
     for (const client of windows) {
       if ('focus' in client) {
-        await client.navigate(target);
+        await client.navigate(target.href);
         return client.focus();
       }
     }
-    return self.clients.openWindow(target);
+    return self.clients.openWindow(target.href);
   })());
 });
